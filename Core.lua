@@ -1,0 +1,207 @@
+-- Daylight Polestar
+--
+-- Polestar's guide window, docked on Daylight UI's quest tracker the way Daylight SPF docks
+-- RestedXP: above the journey and the quest list, sharing their width, font and fade.
+-- The guide frame stays Polestar's. Polestar Tracker Dock's tab (which hides the quest list)
+-- steps aside while this plugin is on.
+
+local ADDON, ns = ...
+
+local DUI = DaylightUI
+local API = DUI and DUI.API
+if not API or API.major ~= 1 or (API.minor or 0) < 3 then return end
+
+local ICON = "Interface\\AddOns\\DaylightPolestar\\Media\\icon.png"
+local pluginSpec = {
+    needs = { 1, 3 },
+    icon = ICON,
+    short = "Polestar",
+    blurb = "Polestar's guide on the quest tracker.",
+}
+
+local function OwnLook(get)
+    return get("matchFont") == false
+end
+
+local fontRow = API.FontRow("font", "Font", "The guide's font while Match the quest tracker is off.")
+if fontRow then fontRow.hidden = function(get) return not OwnLook(get) end end
+
+local textItems = {
+    {
+        type = "toggle",
+        key = "matchFont",
+        label = "Match the quest tracker",
+        desc = "Quest text uses the tracker's title size. Objectives use its objective size, including drop lines under them. The letters stay that size on screen instead of growing with the tracker's width.",
+    },
+}
+if fontRow then textItems[#textItems + 1] = fontRow end
+textItems[#textItems + 1] = {
+    type = "slider",
+    key = "titleSize",
+    label = "Quest text",
+    desc = "The step's own lines, such as who to turn in to and what the step is.",
+    min = 9, max = 22, step = 1, unit = "px",
+    hidden = function(get) return not OwnLook(get) end,
+}
+textItems[#textItems + 1] = {
+    type = "slider",
+    key = "textSize",
+    label = "Objectives",
+    desc = "The objective lines under a step, and the drop notes under those.",
+    min = 9, max = 22, step = 1, unit = "px",
+    hidden = function(get) return not OwnLook(get) end,
+}
+
+local moduleSpec = {
+    plugin = ADDON,
+    label = "Tracker",
+    defaults = {
+        show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
+        matchFont = true, font = "general", titleSize = 13, textSize = 12,
+    },
+    options = { pages = { {
+        id = "main",
+        label = "Tracker",
+        groups = {
+            {
+                label = "Quest tracker",
+                items = {
+                    {
+                        type = "toggle",
+                        key = "show",
+                        label = "Show the guide on the quest tracker",
+                        desc = "Polestar's guide sits above the journey and the quest list, in the tracker's own look. Click its header to fold it. While this is on, Polestar Tracker Dock's tab stays out of the way.",
+                    },
+                    {
+                        type = "toggle",
+                        key = "currentOnly",
+                        label = "Only the current step",
+                        desc = "The tracker shows the step you are on. Earlier steps, up next, and the step's notes stay in Polestar's own window.",
+                    },
+                    {
+                        type = "toggle",
+                        key = "showQuests",
+                        label = "Show the quest list",
+                        desc = "The quests under the guide. When off, that list and its item buttons stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
+                    },
+                    {
+                        type = "toggle",
+                        key = "autoHeight",
+                        label = "Automatic height",
+                        desc = "The guide grows to fit the step, so the current step is not cut off. The quest list keeps a minimum below it. Turn this off to set a maximum height.",
+                    },
+                    {
+                        type = "slider",
+                        key = "maxHeight",
+                        label = "Maximum height",
+                        desc = "How tall the guide may grow before it scrolls. The quest list keeps the room below that.",
+                        min = 120, max = 600, step = 10, unit = "px",
+                        hidden = function(get) return get("autoHeight") ~= false end,
+                    },
+                    {
+                        type = "toggle",
+                        label = "Quest tooltips",
+                        desc = "Names the quest a mob, item or object is for, on its tooltip, with your progress. This is Polestar's own switch: turning it off here turns it off there too.",
+                        get = function()
+                            local p = _G.Polestar
+                            if not p or type(p.Get) ~= "function" then return true end
+                            return p.Get("qol.questTooltips") ~= false
+                        end,
+                        set = function(on)
+                            local p = _G.Polestar
+                            if p and type(p.Set) == "function" then p.Set("qol.questTooltips", on and true or false) end
+                        end,
+                        default = function() return true end,
+                    },
+                },
+            },
+            {
+                label = "Text",
+                items = textItems,
+            },
+        },
+    } } },
+}
+
+local plugin
+if ns.Hub then
+    plugin = ns.Hub.Join({
+        addon = ADDON,
+        dui = DUI,
+        plugin = pluginSpec,
+        module = moduleSpec,
+        hubIcon = ICON,
+    })
+else
+    plugin = DUI:RegisterPlugin(ADDON, pluginSpec)
+    if plugin and not plugin.off then DUI:RegisterModule(ADDON, moduleSpec) end
+end
+if not plugin or plugin.off then return end
+
+ns.name = ADDON
+ns.API = API
+ns.me = API.For(ADDON)
+ns.DUI = DUI
+
+function ns.Plain(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+function ns.Number(v)
+    v = ns.Plain(v)
+    if type(v) == "number" and v == v and math.abs(v) < math.huge then return v end
+end
+
+function ns.Shown()
+    return API.GetSetting(ADDON, "show") ~= false
+end
+
+function ns.CurrentOnly()
+    return API.GetSetting(ADDON, "currentOnly") == true
+end
+
+function ns.ShowQuests()
+    return API.GetSetting(ADDON, "showQuests") ~= false
+end
+
+function ns.AutoHeight()
+    return API.GetSetting(ADDON, "autoHeight") ~= false
+end
+
+function ns.MaxHeight()
+    local n = tonumber(API.GetSetting(ADDON, "maxHeight")) or 320
+    if n < 120 then n = 120 end
+    if n > 600 then n = 600 end
+    if ns.AutoHeight() then
+        local screen = UIParent and UIParent:GetHeight() or 800
+        return math.max(n, screen)
+    end
+    return n
+end
+
+-- On-screen sizes. The guide frame is scaled to the tracker's width, so a later step divides by that scale.
+function ns.TextLook()
+    local Style = DUI.Style
+    local g = DUI.DB and DUI.DB.General and DUI.DB.General()
+    local scale = type(g) == "table" and tonumber(g.fontScale) or 1
+    if not scale or scale <= 0 then scale = 1 end
+    local file, body, title
+    if API.GetSetting(ADDON, "matchFont") ~= false then
+        file = Style.FontFile and Style.FontFile("quests.font") or Style.FONT
+        body = (tonumber(API.GetSetting("Quests", "sizes.objective")) or 11) * scale
+        title = (tonumber(API.GetSetting("Quests", "sizes.title")) or 12) * scale
+    else
+        file = API.FontFile(API.GetSetting(ADDON, "font") or "general")
+        body = (tonumber(API.GetSetting(ADDON, "textSize")) or 12) * scale
+        title = (tonumber(API.GetSetting(ADDON, "titleSize")) or 13) * scale
+    end
+    local flags = Style.Outline and Style.Outline() or ""
+    local shadow = (type(g) == "table" and g.textShadow == false) and 0 or (Style.TEXT_SHADOW and Style.TEXT_SHADOW[3]) or 0
+    return file, body, title, flags, shadow
+end
+
+function ns.TextSig()
+    local file, body, title, flags = ns.TextLook()
+    return string.format("%s|%.1f|%.1f|%s", tostring(file), body or 0, title or 0, tostring(flags))
+end

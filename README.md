@@ -1,0 +1,70 @@
+# Daylight Polestar
+
+Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list.
+
+![Daylight Polestar](Screenshots/banner.jpg)
+
+The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath. While this plugin is enabled, Polestar Tracker Dock leaves the guide frame alone.
+
+![Tracker](Screenshots/tracker.png)
+
+## Requirements
+
+- [Daylight UI](https://www.curseforge.com/wow/addons/daylightui)
+- [Polestar](https://www.curseforge.com/wow/addons/polestar)
+- Daylight UI Quests, if you use Daylight's quest tracker
+- Optional: [Daylight SPF](https://www.curseforge.com/wow/addons/daylight-spf) for the journey row under the guide
+
+WoW: Forever, interface `16001`.
+
+## Install
+
+1. Install Daylight UI, Daylight UI Quests and Polestar.
+2. Copy the `DaylightPolestar` folder into `Interface/AddOns`.
+3. Enable **Daylight Polestar** at the character select screen.
+4. `/reload`.
+
+`/dui` opens Daylight UI's options. Choose **Daylight Polestar**. The settings live on the Tracker page.
+
+## Tracker
+
+| Setting | What it does |
+| --- | --- |
+| Show the guide on the quest tracker | Docks the guide. Click the header to fold it. |
+| Only the current step | The tracker keeps the step you are on. Earlier steps, up next, and the step notes stay in Polestar's own window. |
+| Show the quest list | Hides the quest rows and their item buttons under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |
+| Automatic height | The guide grows with the step. The quest list keeps a minimum below it. |
+| Maximum height | Used when automatic height is off. 120–600 px, then the guide scrolls. |
+| Quest tooltips | The mob, item and object tooltip that names the quest. This is Polestar's switch: turning it off here turns it off there too. |
+
+## Text
+
+**Match the quest tracker** is the default. Quest lines use the tracker's title size, objectives use its objective size, and the letters stay that size on screen.
+
+Turn the match off to pick a font, a quest-text size and an objective size (9–22 px).
+
+## Header
+
+The header shows the guide range and title. Click it to fold the guide. The three buttons on the right are:
+
+- **Skip this step**
+- **Choose guide**
+- **Menu**
+
+With Daylight's tracker background on, the guide box lines up with the quest box.
+
+## Slash
+
+There is no slash command. Fold the guide from its header. The rest is in Daylight UI's options.
+
+## Deutsch
+
+Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile.
+
+Die Optionen liegen in den Daylight-UI-Einstellungen unter **Daylight Polestar**. **Match the quest tracker** ist die Schriftvoreinstellung. **Automatic height** lässt den Block mit dem Schritt mitwachsen. **Show the quest list** blendet nur die Questliste unter dem Guide aus.
+
+## License
+
+All rights reserved. Pick a license on the CurseForge project before you publish.
+
+Daylight UI and Polestar are separate addons and keep their own licenses. This plugin does not ship their code or their media.

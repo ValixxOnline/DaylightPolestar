@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+- Docks Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list.
+- Header, accent line and chevron follow the quest tracker. Click the header to fold the guide.
+- Skip, choose guide, and menu sit on the header.
+- Only the current step, automatic height, and a maximum-height cap.
+- Match the quest tracker's font, or set a font and separate sizes for quest text and objectives.
+- Show or hide the quest list under the guide without turning Daylight's tracker off.
+- Quest tooltips follow Polestar's own switch.
+- Polestar Tracker Dock steps aside while this plugin is enabled.
