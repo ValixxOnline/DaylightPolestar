@@ -9,4 +9,3 @@
 - Match the quest tracker's font, or set a font and separate sizes for quest text and objectives.
 - Show or hide the quest list under the guide without turning Daylight's tracker off.
 - Quest tooltips follow Polestar's own switch.
-- Polestar Tracker Dock steps aside while this plugin is enabled.

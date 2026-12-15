@@ -1,6 +1,6 @@
 -- The guide frame, parented into the tracker's body.
 --
--- Same idea as Polestar Tracker Dock's Guide.lua: Polestar keeps measuring and drawing.
+-- Polestar keeps measuring and drawing.
 -- While docked, its saved spot, scale and height cap are left alone, and put back when it floats.
 
 local _, ns = ...

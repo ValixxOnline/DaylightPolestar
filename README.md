@@ -4,7 +4,7 @@ Polestar's guide on the Daylight UI quest tracker, above the journey and the que
 
 ![Daylight Polestar](Screenshots/banner.jpg)
 
-The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath. While this plugin is enabled, Polestar Tracker Dock leaves the guide frame alone.
+The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath.
 
 ![Tracker](Screenshots/tracker.png)
 
@@ -65,6 +65,6 @@ Die Optionen liegen in den Daylight-UI-Einstellungen unter **Daylight Polestar**
 
 ## License
 
-All rights reserved. Pick a license on the CurseForge project before you publish.
+All rights reserved.
 
 Daylight UI and Polestar are separate addons and keep their own licenses. This plugin does not ship their code or their media.

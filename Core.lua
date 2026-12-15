@@ -2,8 +2,7 @@
 --
 -- Polestar's guide window, docked on Daylight UI's quest tracker the way Daylight SPF docks
 -- RestedXP: above the journey and the quest list, sharing their width, font and fade.
--- The guide frame stays Polestar's. Polestar Tracker Dock's tab (which hides the quest list)
--- steps aside while this plugin is on.
+-- The guide frame stays Polestar's.
 
 local ADDON, ns = ...
 
@@ -70,7 +69,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "show",
                         label = "Show the guide on the quest tracker",
-                        desc = "Polestar's guide sits above the journey and the quest list, in the tracker's own look. Click its header to fold it. While this is on, Polestar Tracker Dock's tab stays out of the way.",
+                        desc = "Polestar's guide sits above the journey and the quest list, in the tracker's own look. Click its header to fold it.",
                     },
                     {
                         type = "toggle",
