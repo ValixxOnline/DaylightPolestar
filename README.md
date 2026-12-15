@@ -2,7 +2,7 @@
 
 Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list.
 
-![Daylight Polestar](Screenshots/banner.jpg)
+![Daylight Polestar](Screenshots/banner.png)
 
 The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath.
 
