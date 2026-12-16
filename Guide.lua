@@ -32,6 +32,16 @@ local function StopDragging(frame, scripts)
     end
 end
 
+-- SPF already draws the journey under the guide. Polestar's own row would be a second one.
+function ns.SpfJourneyShown()
+    local holder = _G.DaylightUISPFJourneyTracker
+    if not (holder and holder.GetChildren) then return false end
+    for _, child in ipairs({ holder:GetChildren() }) do
+        if child.IsShown and child:IsShown() and (child:GetHeight() or 0) > 8 then return true end
+    end
+    return false
+end
+
 function ns.Attach(holder)
     local p, gf = P(), Guide()
     if not (p and gf) or gf.dock then return nil end
@@ -319,6 +329,14 @@ function ns.Attach(holder)
         name:SetWordWrap(on and true or false)
         if name.SetJustifyV then name:SetJustifyV(on and "TOP" or "MIDDLE") end
         if on and name.SetMaxLines then name:SetMaxLines(0) end
+    end
+
+    if type(gf.Shows) == "function" then
+        local shows = gf.Shows
+        gf.Shows = function(name, default, ...)
+            if name == "journey" and adapter.docked and ns.SpfJourneyShown() then return false end
+            return shows(name, default, ...)
+        end
     end
 
     local function HoldChrome()

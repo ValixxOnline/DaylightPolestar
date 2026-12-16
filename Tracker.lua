@@ -549,7 +549,7 @@ function ns.Refresh(animate)
         local open = not Folded()
         local room = open and Room(stack, tracker, headerH) or 0
         local mode = (ns.CurrentOnly and ns.CurrentOnly() and "1" or "0") .. "|" .. ((ns.AutoHeight and ns.AutoHeight()) and "a" or string.format("%.0f", Cap()))
-        local sig = string.format("%.0f|%s|%s|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode)
+        local sig = string.format("%.0f|%s|%s|%s|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0")
         body:SetShown(open and adapter ~= nil and adapter.docked)
         if adapter and adapter.holding then body:Hide() end
         local bodyH = 0
