@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Settings sit under Valixx's in Daylight UI 3.0.
+- The addon list groups this addon under Valixx's.
+
 ## 1.0.0
 
 - Docks Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list.
