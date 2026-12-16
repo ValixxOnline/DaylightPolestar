@@ -24,7 +24,7 @@ WoW: Forever, interface `16001`.
 3. Enable **Daylight Polestar** at the character select screen.
 4. `/reload`.
 
-`/dui` opens Daylight UI's options. Choose **Daylight Polestar**. The settings live on the Tracker page.
+`/dui` opens Daylight UI's options. From API 1.30, choose **Daylight Polestar**. The settings live on the Tracker page. On API 1.29 they sit under **Valixx's**, on **Polestar**.
 
 ## Tracker
 
@@ -61,7 +61,7 @@ There is no slash command. Fold the guide from its header. The rest is in Daylig
 
 Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile.
 
-Die Optionen liegen in den Daylight-UI-Einstellungen unter **Daylight Polestar**. **Match the quest tracker** ist die Schriftvoreinstellung. **Automatic height** lässt den Block mit dem Schritt mitwachsen. **Show the quest list** blendet nur die Questliste unter dem Guide aus.
+Ab API 1.30 liegen die Optionen in den Daylight-UI-Einstellungen unter **Daylight Polestar**. Auf API 1.29 liegen sie unter **Valixx's**, Seite **Polestar**. **Match the quest tracker** ist die Schriftvoreinstellung. **Automatic height** lässt den Block mit dem Schritt mitwachsen. **Show the quest list** blendet nur die Questliste unter dem Guide aus.
 
 ## License
 
