@@ -14,6 +14,7 @@ local ICON = "Interface\\AddOns\\DaylightPolestar\\Media\\icon.png"
 local pluginSpec = {
     needs = { 1, 3 },
     icon = ICON,
+    title = "Valixx's Polestar",
     short = "Polestar",
     blurb = "Polestar's guide on the quest tracker.",
 }
