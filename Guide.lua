@@ -332,10 +332,18 @@ function ns.Attach(holder)
         if on and name.SetMaxLines then name:SetMaxLines(0) end
     end
 
+    local function ProgressChoice()
+        local v = ns.API.GetSetting(ns.name, "progressBar")
+        if v == "off" or v == "row" or v == "bottom" then return v end
+        if v == false then return "off" end
+        return "row"
+    end
+
     if type(gf.Shows) == "function" then
         local shows = gf.Shows
         gf.Shows = function(name, default, ...)
             if name == "journey" and adapter.docked and ns.SpfJourneyShown() then return false end
+            if name == "progressFoot" and adapter.docked and ProgressChoice() == "bottom" then return true end
             return shows(name, default, ...)
         end
     end
@@ -393,6 +401,36 @@ function ns.Attach(holder)
         end
     end
 
+    local function PaintCompletion()
+        local parts = Parts()
+        local nav = parts and parts.nav
+        if not nav then return end
+        local bar = nav.psDaylightProgress
+        local on = adapter.docked and ProgressChoice() == "row"
+        local foot = parts.foot
+        local done = foot and tonumber(foot.psDone) or 0
+        local total = foot and tonumber(foot.psTotal) or 0
+        local frac = (on and total > 0) and math.min(1, math.max(0, done / total)) or 0
+        local width = (nav.GetWidth and nav:GetWidth()) or 0
+        if frac <= 0 or width < 4 then
+            if bar then bar:Hide() end
+            return
+        end
+        if not bar then
+            bar = nav:CreateTexture(nil, "ARTWORK", nil, 7)
+            bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+            bar:SetHeight(2)
+            nav.psDaylightProgress = bar
+        end
+        local r, g, b = 1, 0.82, 0
+        if ns.API.Accent then r, g, b = ns.API.Accent() end
+        bar:ClearAllPoints()
+        bar:SetPoint("BOTTOMLEFT", nav, "BOTTOMLEFT", 0, 0)
+        bar:SetWidth(math.max(1, width * frac))
+        bar:SetVertexColor(r, g, b, 1)
+        bar:Show()
+    end
+
     local function HoldChrome()
         local parts = Parts()
         local strip, nav = parts and parts.strip, parts and parts.nav
@@ -400,6 +438,7 @@ function ns.Attach(holder)
         if nav and nav.Show and not (gf.Minimal and gf.Minimal()) then nav:Show() end
         if nav and nav.Title and nav.Title.Hide then nav.Title:Hide() end
         if nav then ShowStepArrows(nav) end
+        PaintCompletion()
         if parts and parts.band and parts.band.Hide then parts.band:Hide() end
         if gf.veil and gf.veil.Hide then gf.veil:Hide() end
         HideOutside()
@@ -511,6 +550,7 @@ function ns.Attach(holder)
     end
 
     function adapter:Measure()
+        PaintCompletion()
         local extra = FitFooter()
         local frameH = frame:GetHeight() or 0
         if extra < 1 and self.seenH and math.abs(frameH - self.seenH) < 1 and self.height then return end
@@ -625,6 +665,7 @@ function ns.Attach(holder)
         self.holding = false
         self.scale = nil
         self.docked = false
+        PaintCompletion()
         WrapTitle(false)
         local xpText = gf.xp and gf.xp.Text
         if xpText and xpText.SetMaxLines then

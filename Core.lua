@@ -65,7 +65,7 @@ local moduleSpec = {
     defaults = {
         show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
         matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
-        tabsHover = false,
+        tabsHover = false, progressBar = "row",
     },
     options = { pages = { {
         id = "main",
@@ -91,6 +91,15 @@ local moduleSpec = {
                         key = "tabsHover",
                         label = "Tabs on mouseover",
                         desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
+                    },
+                    {
+                        type = "dropdown",
+                        key = "progressBar",
+                        label = "Completion bar",
+                        desc = "Icon row draws a line under the icons. Under the guide uses Polestar's bar and percent at the bottom.",
+                        values = { off = "Off", row = "Icon row", bottom = "Under the guide" },
+                        order = { "off", "row", "bottom" },
+                        fallback = "row",
                     },
                     {
                         type = "toggle",
