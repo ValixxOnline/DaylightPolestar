@@ -34,6 +34,13 @@ local textItems = {
         desc = "Quest text uses the tracker's title size. Objectives use its objective size, including drop lines under them. The letters stay that size on screen instead of growing with the tracker's width.",
     },
 }
+textItems[#textItems + 1] = {
+    type = "slider",
+    key = "headerSize",
+    label = "Guide title",
+    desc = "The guide name on the tracker, in pixels. The font is the quest tracker's while Match the quest tracker is on, and the font below when it is off.",
+    min = 9, max = 22, step = 1, unit = "px",
+}
 if fontRow then textItems[#textItems + 1] = fontRow end
 textItems[#textItems + 1] = {
     type = "slider",
@@ -57,7 +64,8 @@ local moduleSpec = {
     label = "Tracker",
     defaults = {
         show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
-        matchFont = true, font = "general", titleSize = 13, textSize = 12,
+        matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
+        tabsHover = false,
     },
     options = { pages = { {
         id = "main",
@@ -77,6 +85,12 @@ local moduleSpec = {
                         key = "currentOnly",
                         label = "Only the current step",
                         desc = "Up next stays out of the tracker. The step's goals, their ticks, While you're here, and the journey stay.",
+                    },
+                    {
+                        type = "toggle",
+                        key = "tabsHover",
+                        label = "Tabs on mouseover",
+                        desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
                     },
                     {
                         type = "toggle",
