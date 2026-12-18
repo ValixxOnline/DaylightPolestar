@@ -314,25 +314,8 @@ function ns.Attach(holder)
         return h
     end
 
-    -- One open guide: the Daylight header already names it, so the tab strip would repeat that name.
-    -- Two or more: the strip is how you switch, so it stays under the header.
-    local function ManyTabs()
-        local engine = p.Engine
-        if not (engine and engine.GetTabs) then return false end
-        local ok, tabs = pcall(engine.GetTabs)
-        return ok and type(tabs) == "table" and #tabs > 1
-    end
-
+    -- The Daylight header carries the guide name and the tab icons, so Polestar's own strip stays out of view.
     local function NoteChrome()
-        local many = ManyTabs()
-        if many ~= adapter.manyTabs then
-            adapter.manyTabs = many
-            adapter.seenH = nil
-        end
-        if many then
-            adapter.chromeH = 0
-            return
-        end
         local parts = Parts()
         local strip = parts and parts.strip
         local h = strip and ns.Plain(strip:GetHeight()) or 0
@@ -357,18 +340,66 @@ function ns.Attach(holder)
         end
     end
 
+    -- Atlas drops the step arrows when the title needs the room, and paints its emblem there.
+    -- The Daylight header already has the guide name, so the arrows come back and the emblem goes.
+    local function ShowStepArrows(nav)
+        local steps = nav and nav.Steps
+        local prev, nxt = nav and nav.Prev, nav and nav.Next
+        local count = steps and steps.Count
+        if not (steps and prev and nxt and count) then return end
+        local menu = nav.Menu
+        if menu and menu.GetRegions then
+            for _, region in ipairs({ menu:GetRegions() }) do
+                if region.GetPoint and region.GetNumPoints and region:GetNumPoints() >= 1 then
+                    local point, rel = region:GetPoint(1)
+                    if point == "LEFT" and rel == nav then
+                        region:Hide()
+                        if not region.psDropped then
+                            region.psDropped = true
+                            hooksecurefunc(region, "Show", function(self)
+                                if adapter.docked then self:Hide() end
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+        prev:Show()
+        nxt:Show()
+        local gap, inner = 8, 6
+        prev:ClearAllPoints()
+        prev:SetPoint("LEFT", steps, "LEFT", 0, 0)
+        count:ClearAllPoints()
+        count:SetPoint("LEFT", prev, "RIGHT", inner, 0)
+        nxt:ClearAllPoints()
+        nxt:SetPoint("LEFT", count, "RIGHT", inner, 0)
+        local textW = count.GetUnboundedStringWidth and count:GetUnboundedStringWidth() or count:GetStringWidth() or 36
+        if not textW or textW < 28 then textW = 28 end
+        steps:SetWidth(24 + inner + textW + inner + 24)
+        steps:ClearAllPoints()
+        steps:SetPoint("LEFT", nav, "LEFT", 8, 0)
+        local anchor = nav.Menu
+        local row = nav.psButtons or { nav.Lookup, nav.Report, nav.Nearby, nav.AllSteps }
+        for _, b in ipairs(row) do
+            if b and b.IsShown and b:IsShown() and anchor then
+                b:ClearAllPoints()
+                b:SetPoint("RIGHT", anchor, "LEFT", -gap, 0)
+                anchor = b
+            end
+        end
+        if nav.Skip and nav.Skip:IsShown() and anchor then
+            nav.Skip:ClearAllPoints()
+            nav.Skip:SetPoint("RIGHT", anchor, "LEFT", -gap, 0)
+        end
+    end
+
     local function HoldChrome()
         local parts = Parts()
         local strip, nav = parts and parts.strip, parts and parts.nav
-        if strip then
-            if adapter.manyTabs then
-                if not strip:IsShown() then strip:Show() end
-            elseif strip:IsShown() then
-                strip:Hide()
-            end
-        end
+        if strip and strip:IsShown() then strip:Hide() end
         if nav and nav.Show and not (gf.Minimal and gf.Minimal()) then nav:Show() end
         if nav and nav.Title and nav.Title.Hide then nav.Title:Hide() end
+        if nav then ShowStepArrows(nav) end
         if parts and parts.band and parts.band.Hide then parts.band:Hide() end
         if gf.veil and gf.veil.Hide then gf.veil:Hide() end
         HideOutside()
@@ -436,11 +467,10 @@ function ns.Attach(holder)
         local screen = (UIParent:GetHeight() or 1) * (UIParent:GetEffectiveScale() or 1)
         local _, top, bottom = Reach()
         local room = math.max(1, adapter.available - ((top or 0) + (bottom or 0)) * (frame:GetScale() or 1))
-        if ns.AutoHeight and ns.AutoHeight() then
-            ui.maxHeight = 0.9
-        else
-            ui.maxHeight = room * (holder:GetEffectiveScale() or 1) / math.max(1, screen)
-        end
+        -- Past this room the goals scroll inside the guide and the progress bar stays at the bottom.
+        -- A taller cap pushed the bar below the tracker's visible edge.
+        local fraction = room * (holder:GetEffectiveScale() or 1) / math.max(1, screen)
+        ui.maxHeight = math.max(0.08, math.min(0.9, fraction))
         ui.growUp = false
         ui.heightMode = "fit"
         adapter.dressed = true
