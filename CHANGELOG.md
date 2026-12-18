@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5
+
+- The completion bar can sit under the icons, under the guide with the percent, or stay off.
+
 ## 1.1.4
 
 - Open guides sit in a column just left of the tracker, in the tracker's own panel. The active guide is marked, and + opens another.
