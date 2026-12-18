@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- The docked guide keeps Polestar's icon bar, goal ticks, and While you're here. A second open guide keeps the tab strip so you can switch.
+
 ## 1.1.2
 
 - The plugin list shows Valixx's Polestar. The addon also loads on interface 16002.
