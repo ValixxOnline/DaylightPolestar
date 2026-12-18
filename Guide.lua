@@ -67,7 +67,7 @@ function ns.Attach(holder)
         function p.Get(key, ...)
             if adapter.docked and key == "ui.style" then return "transparent" end
             if adapter.docked and key == "ui.barShown" then return true end
-            if adapter.docked and key == "ui.compact" and ns.CurrentOnly and ns.CurrentOnly() then return true end
+            if adapter.docked and key == "ui.upcoming" and ns.CurrentOnly and ns.CurrentOnly() then return 0 end
             return read(key, ...)
         end
     end
@@ -305,19 +305,37 @@ function ns.Attach(holder)
         return extra
     end
 
-    local function NoteChrome()
-        if adapter.chromeH then return end
+    local function NavHeight()
         local parts = Parts()
-        local h = 0
-        local strip, nav = parts and parts.strip, parts and parts.nav
-        if strip then
-            local sh = strip:GetHeight() or 0
-            if sh > 1 then h = h + sh end
+        local nav = parts and parts.nav
+        if not (nav and nav.GetHeight and nav.IsShown and nav:IsShown()) then return 0 end
+        local h = ns.Plain(nav:GetHeight()) or 0
+        if h < 1 then return 0 end
+        return h
+    end
+
+    -- One open guide: the Daylight header already names it, so the tab strip would repeat that name.
+    -- Two or more: the strip is how you switch, so it stays under the header.
+    local function ManyTabs()
+        local engine = p.Engine
+        if not (engine and engine.GetTabs) then return false end
+        local ok, tabs = pcall(engine.GetTabs)
+        return ok and type(tabs) == "table" and #tabs > 1
+    end
+
+    local function NoteChrome()
+        local many = ManyTabs()
+        if many ~= adapter.manyTabs then
+            adapter.manyTabs = many
+            adapter.seenH = nil
         end
-        if nav then
-            local nh = nav:GetHeight() or 0
-            if nh > 1 then h = h + nh end
+        if many then
+            adapter.chromeH = 0
+            return
         end
+        local parts = Parts()
+        local strip = parts and parts.strip
+        local h = strip and ns.Plain(strip:GetHeight()) or 0
         if h > 1 then adapter.chromeH = h end
     end
 
@@ -342,10 +360,15 @@ function ns.Attach(holder)
     local function HoldChrome()
         local parts = Parts()
         local strip, nav = parts and parts.strip, parts and parts.nav
-        KeepHidden(strip)
-        KeepHidden(nav)
-        if strip then strip:Hide() end
-        if nav then nav:Hide() end
+        if strip then
+            if adapter.manyTabs then
+                if not strip:IsShown() then strip:Show() end
+            elseif strip:IsShown() then
+                strip:Hide()
+            end
+        end
+        if nav and nav.Show and not (gf.Minimal and gf.Minimal()) then nav:Show() end
+        if nav and nav.Title and nav.Title.Hide then nav.Title:Hide() end
         if parts and parts.band and parts.band.Hide then parts.band:Hide() end
         if gf.veil and gf.veil.Hide then gf.veil:Hide() end
         HideOutside()
@@ -517,8 +540,8 @@ function ns.Attach(holder)
         gf.Layout()
         local gap = ContentGap()
         if gap and gap > 1 then
-            self.chromeH = gap
-        elseif not self.chromeH then
+            self.chromeH = math.max(0, gap - NavHeight())
+        else
             NoteChrome()
         end
         self:Place()

@@ -351,16 +351,24 @@ local function PaintHeader(parts, tracker, width)
 
     header.count:ClearAllPoints()
     header.count:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(m.chevron + 4), -m.headerTop)
-    local leftOf = header.count
+    local ui = _G.Polestar and _G.Polestar.UI
+    local guide = ui and ui.GuideFrame
+    local nav = guide and guide.parts and guide.parts.nav
+    local navOn = nav and nav.IsShown and nav:IsShown() and (nav:GetHeight() or 0) > 8
+    header.count:SetShown(not navOn)
+    local leftOf = navOn and header.chevron or header.count
     local bsize = math.max(size, m.chevron)
     for _, spec in ipairs(HEADER_ACTIONS) do
         local b = header.actions and header.actions[spec.key]
         if b then
-            b:SetSize(bsize, bsize)
-            b.icon:SetSize(bsize - 2, bsize - 2)
-            b:ClearAllPoints()
-            b:SetPoint("TOPRIGHT", leftOf, "TOPLEFT", -2, 0)
-            leftOf = b
+            b:SetShown(not navOn)
+            if not navOn then
+                b:SetSize(bsize, bsize)
+                b.icon:SetSize(bsize - 2, bsize - 2)
+                b:ClearAllPoints()
+                b:SetPoint("TOPRIGHT", leftOf, "TOPLEFT", -2, 0)
+                leftOf = b
+            end
         end
     end
     header.label:ClearAllPoints()

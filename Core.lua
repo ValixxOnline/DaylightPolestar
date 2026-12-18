@@ -76,7 +76,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "currentOnly",
                         label = "Only the current step",
-                        desc = "The tracker shows the step you are on. Earlier steps, up next, and the step's notes stay in Polestar's own window.",
+                        desc = "Up next stays out of the tracker. The step's goals, their ticks, While you're here, and the journey stay.",
                     },
                     {
                         type = "toggle",
