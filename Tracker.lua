@@ -13,6 +13,7 @@ local QUEST_MIN = 100
 local FOLD = math.pi / 2
 
 local view, header, body, box, adapter
+local TabRailOpen
 local refreshing = false
 local pending = false
 local reported = -1
@@ -283,9 +284,19 @@ local function Build()
     body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
     body:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
 
+    view:SetScript("OnUpdate", function()
+        if API.GetSetting(ns.name, "tabsHover") ~= true then return end
+        local rail = view.rail
+        if rail and not rail:IsShown() and not refreshing and TabRailOpen() then ns.Refresh(false) end
+    end)
+
     local fade = DUI.Fade
     local frames = function() return { view } end
-    local over = function() return view:IsMouseOver() == true end
+    local over = function()
+        if view:IsMouseOver() then return true end
+        local rail = view.rail
+        return rail and rail:IsShown() and rail:IsMouseOver() and true or false
+    end
     if fade and fade.Register then
         pcall(fade.Register, { key = "Quests.tracker.polestar", scope = "Quests", path = "fade", frames = frames, over = over })
     else
@@ -308,17 +319,237 @@ local function StackUnits(tracker, pixels)
     return pixels * viewScale / refScale
 end
 
+local function Media(name)
+    local theme = _G.Polestar and _G.Polestar.Theme
+    if type(name) ~= "string" or name == "" or not (theme and theme.Media) then return nil end
+    local path = theme.Media(name)
+    if type(path) == "string" and path ~= "" then return path end
+end
+
+local function TabTexture(ui, tab)
+    local glyph = ui and ui.GuideGlyph and ui.GuideGlyph(tab.guideId)
+    if not glyph and ui and ui.CategoryIcon then glyph = ui.CategoryIcon(tab.category or "Leveling", true) end
+    return Media(glyph) or (ICON .. "guides")
+end
+
+local function AccentColor()
+    if API.Accent then return API.Accent() end
+    return 1, 0.82, 0
+end
+
+local function GuideFrame()
+    local ui = _G.Polestar and _G.Polestar.UI
+    return ui and ui.GuideFrame
+end
+
+local function Rail()
+    if view.rail then return view.rail end
+    local rail = CreateFrame("Frame", nil, view)
+    rail:SetFrameLevel(view:GetFrameLevel() + 5)
+    view.rail = rail
+    return rail
+end
+
+local function TabButton(i)
+    local rail = Rail()
+    rail.tabs = rail.tabs or {}
+    local b = rail.tabs[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, rail)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+    b:SetFrameLevel(rail:GetFrameLevel() + 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(13, 13)
+    b.icon:SetPoint("CENTER")
+    b.bar = b:CreateTexture(nil, "OVERLAY")
+    b.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+    b.bar:SetWidth(2)
+    b.bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -4)
+    b.bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 4)
+    b.psStyle = "strip"
+    b:SetScript("OnClick", function(self, button)
+        local guide = GuideFrame()
+        if guide and guide.TabClick then return guide.TabClick(self, button) end
+        local engine = _G.Polestar and _G.Polestar.Engine
+        if engine and engine.SelectTab and button == "LeftButton" and self.psIndex ~= self.psActive then
+            engine.SelectTab(self.psIndex)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local guide = GuideFrame()
+        if guide and guide.TabTip then guide.TabTip(self, "ANCHOR_LEFT") end
+    end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    rail.tabs[i] = b
+    return b
+end
+
+local function AddButton()
+    local rail = Rail()
+    if rail.add then return rail.add end
+    local b = CreateFrame("Button", nil, rail)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetFrameLevel(rail:GetFrameLevel() + 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(11, 11)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexture(Media("plus") or (ICON .. "plus"))
+    b:SetScript("OnClick", function()
+        local ui = _G.Polestar and _G.Polestar.UI
+        if ui and ui.ShowPicker then ui.ShowPicker({ newTab = true }) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.psFull and "Six tabs is the limit" or "Open a guide in a new tab", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    rail.add = b
+    return b
+end
+
+-- The column uses the quest tracker's panel and sits one pixel off its left edge.
+local HangRail
+
+local tabAway, tabSeen
+
+local function FadeDelay()
+    local s = API.GetSetting("Quests", "fade")
+    if type(s) == "table" and type(s.delay) == "number" then return math.max(0, s.delay) end
+    return 4.5
+end
+
+local function PointerOnGuide()
+    if not view or not view:IsShown() then return false end
+    if view:IsMouseOver() then return true end
+    local rail = view.rail
+    return rail and rail:IsShown() and rail:IsMouseOver() and true or false
+end
+
+-- Tabs on mouseover follow the quest tracker's fade: up while the pointer is there,
+-- held for its delay, and gone once the tracker itself has faded out.
+function TabRailOpen()
+    if API.GetSetting(ns.name, "tabsHover") ~= true then
+        tabAway, tabSeen = nil, nil
+        return true
+    end
+    if not view or not view:IsShown() or Folded() then return false end
+    local now, _, faded, opacity
+    if DUI.Fade and DUI.Fade.State then
+        now, _, faded, opacity = DUI.Fade.State("Quests.tracker.polestar")
+    end
+    local floor = type(faded) == "number" and faded or 0
+    local full = type(opacity) == "number" and opacity or 1
+    local awake = type(now) ~= "number" or now > floor + 0.04
+    if not awake and not view:IsMouseOver() then
+        tabAway = nil
+        return false
+    end
+    if PointerOnGuide() then
+        tabAway, tabSeen = nil, true
+        return true
+    end
+    if not tabSeen then return false end
+    if type(now) == "number" and now < full - 0.04 then return true end
+    if not tabAway then tabAway = GetTime() end
+    return GetTime() - tabAway < FadeDelay()
+end
+
+-- Atlas keeps the open guides as a column on the window's left, the active one marked, and + under them.
+local function PaintTabs(m)
+    local rail = Rail()
+    local p = _G.Polestar
+    local ui = p and p.UI
+    local engine = p and p.Engine
+    local guide = GuideFrame()
+    local tabs, active
+    if engine and engine.GetTabs then
+        local ok, list, index = pcall(engine.GetTabs)
+        if ok and type(list) == "table" then tabs, active = list, index end
+    end
+    local n = tabs and #tabs or 0
+    local show = engine ~= nil and not Folded() and TabRailOpen()
+    rail:SetShown(show)
+    if body then
+        body:ClearAllPoints()
+        body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
+        body:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    end
+    if not show then
+        if rail.tabs then for _, b in ipairs(rail.tabs) do b:Hide() end end
+        if rail.add then rail.add:Hide() end
+        return 0
+    end
+    local btn, gap, pad = 22, 2, 4
+    local y = 0
+    for i = 1, n do
+        local b = TabButton(i)
+        local tab = tabs[i]
+        b.psIndex, b.psActive = i, i == active
+        b.psTitle = tab.title or tab.guideId
+        if guide and guide.TabFacts then guide.TabFacts(b, tab) end
+        b.icon:SetTexture(TabTexture(ui, tab))
+        b:SetSize(btn, btn)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", rail, "TOPLEFT", pad, -(pad + y))
+        local on = i == active
+        b.bar:SetShown(on)
+        local red, green, blue = 0.55, 0.55, 0.58
+        if on then red, green, blue = AccentColor() end
+        b.bar:SetVertexColor(red, green, blue)
+        b.icon:SetVertexColor(red, green, blue)
+        b:Show()
+        y = y + btn + gap
+    end
+    if rail.tabs then
+        for i = n + 1, #rail.tabs do rail.tabs[i]:Hide() end
+    end
+    local add = AddButton()
+    local limit = engine.MAX_TABS or 6
+    local full = n >= limit
+    add.psFull = full
+    add:SetEnabled(not full)
+    add:SetSize(btn, btn)
+    add:ClearAllPoints()
+    add:SetPoint("TOPLEFT", rail, "TOPLEFT", pad, -(pad + y))
+    add.icon:SetVertexColor(0.75, 0.75, 0.78, full and 0.35 or 1)
+    add:Show()
+    y = y + btn
+    rail:SetSize(btn + pad * 2, y + pad * 2)
+    HangRail()
+    return 0
+end
+
+function HangRail()
+    local rail = view and view.rail
+    if not (rail and rail:IsShown()) then return end
+    local edge = view
+    local _, tracker = Quests()
+    local panel = tracker and tracker.box
+    if panel and panel.IsShown and panel:IsShown() then
+        local top, ours = panel:GetTop(), view:GetTop()
+        if top and ours and top + 2 >= ours then edge = panel end
+    end
+    if edge == view and box and box:IsShown() then edge = box end
+    rail:ClearAllPoints()
+    rail:SetPoint("TOPRIGHT", edge, "TOPLEFT", -1, 0)
+    pcall(API.Skin, rail, { look = "Quests", panel = true })
+    local level = rail:GetFrameLevel() + 12
+    if rail.tabs then
+        for _, b in ipairs(rail.tabs) do b:SetFrameLevel(level) end
+    end
+    if rail.add then rail.add:SetFrameLevel(level) end
+end
+
 local function PaintHeader(parts, tracker, width)
     local look = tracker.Look and tracker.Look()
-    local size = ns.Number(Setting("sizes.header")) or 12
+    local file, _, _, flags, shadow = ns.TextLook()
+    local size = tonumber(API.GetSetting(ns.name, "headerSize")) or 12
+    if size < 9 then size = 9 elseif size > 22 then size = 22 end
     local m = Metrics(tracker, parts)
-    local questsHeader = tracker.frames and tracker.frames["section:quests"]
-    if questsHeader and questsHeader.label and questsHeader.label.GetFont then
-        local font, _, flags = questsHeader.label:GetFont()
-        if font then
-            header.label:SetFont(font, size, flags or "")
-            header.count:SetFont(font, size, flags or "")
-        end
+    if type(file) == "string" and DUI.Style and DUI.Style.SetFace then
+        DUI.Style.SetFace(header.label, file, size, flags or "", shadow or 0)
+        DUI.Style.SetFace(header.count, file, size, flags or "", shadow or 0)
     else
         SetSize(header.label, size)
         SetSize(header.count, size)
@@ -371,6 +602,7 @@ local function PaintHeader(parts, tracker, width)
             end
         end
     end
+    PaintTabs(m)
     header.label:ClearAllPoints()
     header.label:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -m.headerTop)
     header.label:SetPoint("TOPRIGHT", leftOf, "TOPLEFT", -8, 0)
@@ -494,6 +726,8 @@ function ns.Place()
     view:SetPoint(point, rel, relPoint, x, y or 0)
 end
 
+local QUEST_MIN = 100
+
 local function Room(s, tracker, headerH)
     local cap = Cap() - headerH
     if s and s.StackReady and s.StackReady() then
@@ -503,6 +737,9 @@ local function Room(s, tracker, headerH)
         local refScale = tracker.holder:GetEffectiveScale()
         if viewScale and refScale and viewScale > 0 then pixels = units * refScale / viewScale end
         cap = math.max(0, pixels - headerH)
+    else
+        local limit = ns.Number(Setting("maxHeight")) or 560
+        cap = math.min(cap, math.max(120, limit - QUEST_MIN - headerH))
     end
     return math.max(0, cap)
 end
@@ -587,6 +824,7 @@ function ns.Refresh(animate)
         view:SetHeight(math.max(1, headerH + (open and bodyH or 0)))
         PaintBox(m, true)
         ns.Place()
+        HangRail()
         Report(parts, tracker, headerH + (open and bodyH or 0), animate)
         ApplyQuestList(parts, tracker)
     end)
