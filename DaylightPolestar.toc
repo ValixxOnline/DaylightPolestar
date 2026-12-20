@@ -3,7 +3,7 @@
 ## Notes: Puts Polestar's guide on the quest tracker, above the journey and the quest list and skins it accordingly.
 ## Notes-deDE: Setzt Polestars Guide auf den Quest-Tracker, über der Reise und der Questliste.
 ## Author: Valixx
-## Version: 1.1.5
+## Version: 1.1.7
 ## Dependencies: DaylightUI, Polestar
 ## OptionalDeps: DaylightUI_Quests, DaylightSPF
 ## Category: Valixx's
