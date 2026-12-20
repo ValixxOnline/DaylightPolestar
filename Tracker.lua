@@ -562,7 +562,9 @@ local function PaintHeader(parts, tracker, width)
     else
         header.label:SetText(shown)
     end
-    header.label:SetWordWrap(false)
+    header.label:SetWordWrap(true)
+    if header.label.SetMaxLines then header.label:SetMaxLines(0) end
+    header.label:SetWidth(math.max(40, (width or 226) - m.chevron - 8))
 
     local count = StepCount()
     header.count:SetText(count)
@@ -612,7 +614,9 @@ local function PaintHeader(parts, tracker, width)
     else
         header.rule:SetVertexColor(1, 1, 1, 0.9)
     end
-    local textH = size + m.leading
+    local textH = header.label:GetStringHeight() or size
+    if textH < size then textH = size end
+    textH = textH + m.leading
     local ruleY = m.headerTop + textH + m.headerPad
     header.rule:ClearAllPoints()
     header.rule:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -ruleY)
