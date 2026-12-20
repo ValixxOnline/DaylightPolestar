@@ -2,12 +2,9 @@
 
 ## 1.1.7
 
+- A welcome window lists Names, Polestar, BFC, and QoL, with install state, version, settings, and a copy link. `/valixx` opens it again.
 - Welcome versions keep their dots. A companion that is installed shows green, even when it has not loaded.
 - A long guide title wraps in the tracker header instead of being cut off.
-
-## 1.1.6
-
-- A welcome window lists Names, Polestar, BFC, and QoL, with install state, version, settings, and a copy link. `/valixx` opens it again.
 
 ## 1.1.5
 
