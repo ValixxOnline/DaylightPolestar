@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.7
+
+- Welcome versions keep their dots. A companion that is installed shows green, even when it has not loaded.
+- A long guide title wraps in the tracker header instead of being cut off.
+
+## 1.1.6
+
+- A welcome window lists Names, Polestar, BFC, and QoL, with install state, version, settings, and a copy link. `/valixx` opens it again.
+
 ## 1.1.5
 
 - The completion bar can sit under the icons, under the guide with the percent, or stay off.

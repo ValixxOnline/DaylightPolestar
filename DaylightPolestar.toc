@@ -8,6 +8,7 @@
 ## OptionalDeps: DaylightUI_Quests, DaylightSPF
 ## Category: Valixx's
 ## Group: DaylightPolestar
+## SavedVariables: ValixxHubDB
 ## SavedVariablesPerCharacter: DaylightPolestarCharDB
 ## IconTexture: Interface\AddOns\DaylightPolestar\Media\icon.png
 ## X-Valixx-Hub: 1
@@ -16,3 +17,4 @@ Hub.lua
 Core.lua
 Guide.lua
 Tracker.lua
+Welcome.lua
