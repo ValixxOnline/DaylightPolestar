@@ -541,6 +541,63 @@ function HangRail()
     if rail.add then rail.add:SetFrameLevel(level) end
 end
 
+local TITLE_MAX_LINES = 2
+
+local function TitleChars(text)
+    local chars = {}
+    for ch in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+        chars[#chars + 1] = ch
+    end
+    return chars
+end
+
+local function TitleHeight(fs, fallback)
+    local h = ns.Number(fs:GetStringHeight())
+    if h and h > 0 then return h end
+    return fallback
+end
+
+local function TitleLineHeight(fs, size)
+    local h = ns.Number(fs.GetLineHeight and fs:GetLineHeight())
+    if h and h > 0 then return h end
+    return size
+end
+
+-- Two lines keep a long guide name readable without pushing the step down the tracker.
+local function FitHeaderTitle(fs, text, size)
+    fs:SetWordWrap(true)
+    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(0) end
+    -- A previous two-line height would clip GetStringHeight and hide the overflow.
+    fs:SetHeight(math.max(size * 8, 80))
+    fs:SetText(text)
+    local lineH = TitleLineHeight(fs, size)
+    local maxH = lineH * TITLE_MAX_LINES + 1
+    local fullH = TitleHeight(fs, size)
+    if fullH <= maxH then
+        if fs.SetMaxLines then fs:SetMaxLines(TITLE_MAX_LINES) end
+        fs:SetHeight(math.max(size, fullH))
+        return
+    end
+    local chars = TitleChars(text)
+    local lo, hi, best = 0, #chars, "..."
+    while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        local piece = table.concat(chars, "", 1, mid):gsub("%s+$", "")
+        local candidate = piece .. "..."
+        fs:SetText(candidate)
+        if TitleHeight(fs, size) <= maxH then
+            best = candidate
+            lo = mid + 1
+        else
+            hi = mid - 1
+        end
+    end
+    fs:SetText(best)
+    if fs.SetMaxLines then fs:SetMaxLines(TITLE_MAX_LINES) end
+    fs:SetHeight(math.max(size, TitleHeight(fs, size)))
+end
+
 local function PaintHeader(parts, tracker, width)
     local look = tracker.Look and tracker.Look()
     local file, _, _, flags, shadow = ns.TextLook()
@@ -562,9 +619,6 @@ local function PaintHeader(parts, tracker, width)
     else
         header.label:SetText(shown)
     end
-    header.label:SetWordWrap(true)
-    if header.label.SetMaxLines then header.label:SetMaxLines(0) end
-    header.label:SetWidth(math.max(40, (width or 226) - m.chevron - 8))
 
     local count = StepCount()
     header.count:SetText(count)
@@ -607,14 +661,19 @@ local function PaintHeader(parts, tracker, width)
     PaintTabs(m)
     header.label:ClearAllPoints()
     header.label:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -m.headerTop)
-    header.label:SetPoint("TOPRIGHT", leftOf, "TOPLEFT", -8, 0)
+    header.label:SetPoint("RIGHT", leftOf, "LEFT", -8, 0)
+    local labelW = ns.Number(header.label:GetWidth())
+    if not labelW or labelW < 40 then
+        header.label:SetWidth(math.max(40, (width or 226) - m.chevron - 8))
+    end
+    FitHeaderTitle(header.label, shown, size)
 
     if look and parts.Look and parts.Look.PaintTexture then
         parts.Look.PaintTexture(header.rule, look, "headerLine", 0.9)
     else
         header.rule:SetVertexColor(1, 1, 1, 0.9)
     end
-    local textH = header.label:GetStringHeight() or size
+    local textH = TitleHeight(header.label, size)
     if textH < size then textH = size end
     textH = textH + m.leading
     local ruleY = m.headerTop + textH + m.headerPad
