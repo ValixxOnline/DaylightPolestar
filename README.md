@@ -55,7 +55,7 @@ With Daylight's tracker background on, the guide box lines up with the quest box
 
 ## Slash
 
-`/valixx` opens the welcome window: which of these plugins are installed, their versions, settings, and links. Fold the guide from its header. The rest is in Daylight UI's options.
+`/valixx` opens the welcome window: which of these plugins are installed, their versions, settings, and links. `/valixx news` opens What's new. Fold the guide from its header. The rest is in Daylight UI's options.
 
 ## Deutsch
 

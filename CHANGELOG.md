@@ -3,6 +3,7 @@
 ## 1.1.8
 
 - A long guide title uses at most two lines in the tracker header. The rest is cut off with an ellipsis.
+- After an update, What's new shows the changelog and a page for each installed plugin. `/valixx news` opens it again.
 
 ## 1.1.7
 

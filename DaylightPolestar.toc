@@ -18,3 +18,4 @@ Core.lua
 Guide.lua
 Tracker.lua
 Welcome.lua
+News.lua
