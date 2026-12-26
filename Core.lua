@@ -65,7 +65,7 @@ local moduleSpec = {
     defaults = {
         show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
         matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
-        tabsHover = false, progressBar = "row",
+        tabsHover = false, progressBar = "row", matchAccent = true, boxGap = 0,
     },
     options = { pages = { {
         id = "main",
@@ -74,6 +74,11 @@ local moduleSpec = {
             {
                 label = "Quest tracker",
                 items = {
+                    {
+                        type = "text",
+                        label = "Polestar's guide window is missing, or this Polestar version no longer has the parts this plugin docks. The guide stays in Polestar's own window.",
+                        hidden = function() return ns.GuideReady and ns.GuideReady() end,
+                    },
                     {
                         type = "toggle",
                         key = "show",
@@ -93,6 +98,12 @@ local moduleSpec = {
                         desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
                     },
                     {
+                        type = "toggle",
+                        key = "matchAccent",
+                        label = "Match Daylight's accent",
+                        desc = "Ticks, bars and highlights in the docked guide use Daylight UI's accent. Off keeps Polestar's accent. The tracker header and tabs always use Daylight's accent.",
+                    },
+                    {
                         type = "dropdown",
                         key = "progressBar",
                         label = "Completion bar",
@@ -102,10 +113,17 @@ local moduleSpec = {
                         fallback = "row",
                     },
                     {
+                        type = "slider",
+                        key = "boxGap",
+                        label = "Gap between boxes",
+                        desc = "Space between the guide, the journey and the quest list, in pixels. 0 keeps the boxes touching.",
+                        min = 0, max = 40, step = 1, unit = "px",
+                    },
+                    {
                         type = "toggle",
                         key = "showQuests",
                         label = "Show the quest list",
-                        desc = "The quests under the guide. When off, that list and its item buttons stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
+                        desc = "The quests under the guide. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
                     },
                     {
                         type = "toggle",
@@ -171,6 +189,13 @@ function ns.Plain(v)
     return v
 end
 
+-- Polestar retexts addon fonts only when the path starts with Interface\AddOns\. SharedMedia often stores Addons.
+function ns.AddonPath(file)
+    if type(file) ~= "string" then return file end
+    local rest = file:match("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee][\\/][Aa][Dd][Dd][Oo][Nn][Ss][\\/](.+)$")
+    return rest and ("Interface\\AddOns\\" .. rest) or file
+end
+
 function ns.Number(v)
     v = ns.Plain(v)
     if type(v) == "number" and v == v and math.abs(v) < math.huge then return v end
@@ -188,8 +213,19 @@ function ns.ShowQuests()
     return API.GetSetting(ADDON, "showQuests") ~= false
 end
 
+function ns.MatchAccent()
+    return API.GetSetting(ADDON, "matchAccent") ~= false
+end
+
 function ns.AutoHeight()
     return API.GetSetting(ADDON, "autoHeight") ~= false
+end
+
+function ns.BoxGap()
+    local n = tonumber(API.GetSetting(ADDON, "boxGap")) or 0
+    if n < 0 then n = 0 end
+    if n > 40 then n = 40 end
+    return n
 end
 
 function ns.MaxHeight()
@@ -221,7 +257,7 @@ function ns.TextLook()
     end
     local flags = Style.Outline and Style.Outline() or ""
     local shadow = (type(g) == "table" and g.textShadow == false) and 0 or (Style.TEXT_SHADOW and Style.TEXT_SHADOW[3]) or 0
-    return file, body, title, flags, shadow
+    return ns.AddonPath(file), body, title, flags, shadow
 end
 
 function ns.TextSig()

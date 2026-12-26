@@ -32,6 +32,14 @@ end
 
 local listWatched = false
 
+local function QuestsHidden()
+    return ns.ShowQuests and not ns.ShowQuests()
+end
+
+local function HideFrame(f)
+    if f and f.Hide then f:Hide() end
+end
+
 local function HideItemButtons(parts)
     if InCombatLockdown() then pending = true; return end
     local buttons = parts and parts.Items and parts.Items.buttons
@@ -41,45 +49,77 @@ local function HideItemButtons(parts)
     end
 end
 
-local function WatchQuestList(parts, tracker)
-    if listWatched or not (tracker.view and tracker.view.Show) then return end
-    listWatched = true
-    hooksecurefunc(tracker.view, "Show", function(self)
-        if ns.ShowQuests and not ns.ShowQuests() then self:Hide() end
-    end)
-    if tracker.box and tracker.box.Show then
-        hooksecurefunc(tracker.box, "Show", function(self)
-            if ns.ShowQuests and not ns.ShowQuests() then self:Hide() end
-        end)
-    end
+-- The item holder, scroll bar and All/This zone controls sit outside the list view, so hiding the view leaves them.
+local function HideQuestBits(parts, tracker)
+    if InCombatLockdown() then pending = true; return end
+    HideFrame(tracker.view)
+    HideFrame(tracker.box)
+    HideFrame(tracker.controls)
     local items = parts and parts.Items
-    if items and type(items.Place) == "function" then
-        hooksecurefunc(items, "Place", function() HideItemButtons(parts) end)
+    if items then HideFrame(items.holder) end
+    local scroll = parts and parts.Scroll
+    if scroll then HideFrame(scroll.bar) end
+    HideItemButtons(parts)
+end
+
+local function Quests()
+    local holder = API.GetFrame and API.GetFrame("questtracker")
+    local mod = DUI:GetModule("Quests")
+    if not (mod and mod.enabled and type(mod.ns) == "table") then return nil end
+    local tracker = mod.ns.Tracker
+    if type(tracker) ~= "table" or not tracker.built or not tracker.view then return nil end
+    if holder then
+        if tracker.holder and tracker.holder ~= holder then return nil end
+    elseif not tracker.holder then
+        return nil
+    else
+        holder = tracker.holder
     end
+    if tracker.Wanted and not tracker.Wanted() then return nil end
+    if tracker.holder ~= holder then tracker.holder = holder end
+    return mod.ns, tracker
+end
+
+local function HideIfOff()
+    if not QuestsHidden() then return end
+    local parts, tracker = Quests()
+    if parts and tracker then HideQuestBits(parts, tracker) end
+end
+
+local function WatchQuestList(parts, tracker)
+    if listWatched or not (tracker.view and tracker.FitBox) then return end
+    listWatched = true
+    me.Hook(tracker, "FitBox", HideIfOff)
+    me.Hook(tracker, "SetHeight", HideIfOff)
+    me.Hook(tracker, "Render", HideIfOff)
+    me.Hook(tracker, "Hovered", HideIfOff)
+    me.Hook(tracker, "Follow", HideIfOff)
+    me.Hook(tracker, "PlaceControls", HideIfOff)
+    local items = parts and parts.Items
+    if items then
+        me.Hook(items, "Place", HideIfOff)
+        me.Hook(items, "Follow", HideIfOff)
+    end
+    local scroll = parts and parts.Scroll
+    if scroll then me.Hook(scroll, "Set", HideIfOff) end
 end
 
 local function ApplyQuestList(parts, tracker)
     if not (parts and tracker and tracker.view) then return end
     WatchQuestList(parts, tracker)
-    if not ns.ShowQuests or ns.ShowQuests() then
+    if not QuestsHidden() then
+        if InCombatLockdown() then pending = true; return end
         if not tracker.view:IsShown() then
             tracker.view:Show()
             if tracker.FitBox then tracker.FitBox(tracker.viewNow or tracker.contentHeight or 1) end
         end
+        local items = parts.Items
+        if items and items.holder and not items.holder:IsShown() then items.holder:Show() end
+        local bar = parts.Scroll and parts.Scroll.bar
+        if bar and not bar:IsShown() then bar:Show() end
         return
     end
-    tracker.view:Hide()
-    if tracker.box then tracker.box:Hide() end
-    HideItemButtons(parts)
-end
-
-local function Quests()
-    local mod = DUI:GetModule("Quests")
-    if not (mod and mod.enabled and type(mod.ns) == "table") then return nil end
-    local tracker = mod.ns.Tracker
-    if type(tracker) ~= "table" or not tracker.built or not tracker.holder or not tracker.view then return nil end
-    if tracker.Wanted and not tracker.Wanted() then return nil end
-    return mod.ns, tracker
+    HideQuestBits(parts, tracker)
 end
 
 local function Stack()
@@ -340,6 +380,33 @@ end
 local function GuideFrame()
     local ui = _G.Polestar and _G.Polestar.UI
     return ui and ui.GuideFrame
+end
+
+local function ProgressBar()
+    local bar = API.GetSetting(ns.name, "progressBar")
+    if bar ~= "off" and bar ~= "row" and bar ~= "bottom" then return bar == false and "off" or "row" end
+    return bar
+end
+
+-- Atlas hides Polestar's progress bar. After a reload Polestar can lay the
+-- window out again before the dock wrap is back, and the bar stays gone
+-- until a setting forces our layout.
+local function DockLookStale()
+    local gf = GuideFrame()
+    if not (adapter and adapter.docked and gf) then return false end
+    local foot = gf.parts and gf.parts.foot
+    local want = ProgressBar() == "bottom" and (not gf.On or gf.On("progress"))
+    if want then
+        if not (foot and foot.IsShown and foot:IsShown()) then return true end
+        if body and foot.GetBottom and body.GetBottom then
+            local fb, bb = ns.Plain(foot:GetBottom()), ns.Plain(body:GetBottom())
+            local fs, bs = ns.Plain(foot:GetEffectiveScale()), ns.Plain(body:GetEffectiveScale())
+            if fb and bb and fs and bs and fb * fs < bb * bs - 2 then return true end
+        end
+        return false
+    end
+    if ProgressBar() ~= "bottom" and foot and foot.IsShown and foot:IsShown() then return true end
+    return false
 end
 
 local function Rail()
@@ -604,7 +671,14 @@ local function PaintHeader(parts, tracker, width)
     local size = tonumber(API.GetSetting(ns.name, "headerSize")) or 12
     if size < 9 then size = 9 elseif size > 22 then size = 22 end
     local m = Metrics(tracker, parts)
-    if type(file) == "string" and DUI.Style and DUI.Style.SetFace then
+    local raw = Title()
+    local theme = _G.Polestar and _G.Polestar.Theme
+    local script = theme and theme.ScriptFont and theme.ScriptFont(raw)
+    if type(script) == "string" and script ~= "" then file = script end
+    if type(file) == "string" and script then
+        header.label:SetFont(file, size, flags or "")
+        header.count:SetFont(file, size, flags or "")
+    elseif type(file) == "string" and DUI.Style and DUI.Style.SetFace then
         DUI.Style.SetFace(header.label, file, size, flags or "", shadow or 0)
         DUI.Style.SetFace(header.count, file, size, flags or "", shadow or 0)
     else
@@ -612,7 +686,6 @@ local function PaintHeader(parts, tracker, width)
         SetSize(header.count, size)
     end
 
-    local raw = Title()
     local shown = DUI.Style and DUI.Style.Upper and DUI.Style.Upper(raw) or string.upper(raw)
     if look and parts.Look and parts.Look.PaintText then
         parts.Look.PaintText(header.label, look, "header", shown)
@@ -736,7 +809,8 @@ local function Report(parts, tracker, pixels, animate)
             end)
         end
         if s.Held and s.Held() then pending = true; return end
-        local units = StackUnits(tracker, pixels)
+        local gap = ns.BoxGap and ns.BoxGap() or 0
+        local units = StackUnits(tracker, pixels > 0 and (pixels + gap) or 0)
         if math.abs(units - reported) < 0.5 then return end
         reported = units
         s.OverRoom(StackUnits(tracker, Cap()))
@@ -749,7 +823,8 @@ local function Report(parts, tracker, pixels, animate)
     if not ownReady then return end
     if ItemsHeld(parts) and not GrowUp() then pending = true; return end
     local m = Metrics(tracker, parts)
-    local push = pixels > 0 and (pixels + m.padY) or 0
+    local gap = ns.BoxGap and ns.BoxGap() or 0
+    local push = pixels > 0 and (pixels + m.padY + gap) or 0
     if math.abs(push - Own.offset) < 0.5 then return end
     Own.offset, Own.reserve = push, push
     reported = push
@@ -775,8 +850,9 @@ function ns.Place()
         local mine = view:GetEffectiveScale()
         local r = (mine and ref and ref > 0) and (mine / ref) or 1
         x, y = (x or 0) / r, (y or 0) / r
+        if GrowUp() then y = (y or 0) + (ns.BoxGap and ns.BoxGap() or 0) end
     elseif GrowUp() then
-        point, rel, relPoint, x, y = "BOTTOMRIGHT", tracker.view, "TOPRIGHT", 0, m.padY
+        point, rel, relPoint, x, y = "BOTTOMRIGHT", tracker.view, "TOPRIGHT", 0, m.padY + (ns.BoxGap and ns.BoxGap() or 0)
     else
         point, rel, relPoint, x, y = "TOPRIGHT", tracker.holder, "TOPRIGHT", 0, m.padY
     end
@@ -809,12 +885,14 @@ end
 
 local laid = ""
 local settleTries = 0
+local staleTries = 0
 
 local function Release(parts, tracker, animate)
     if view then view:Hide() end
     if adapter and adapter.docked then pcall(adapter.Float, adapter) end
     laid = ""
     settleTries = 0
+    staleTries = 0
     if parts and tracker then Report(parts, tracker, 0, animate) end
 end
 
@@ -822,6 +900,7 @@ local function Collapse(parts, tracker, animate)
     if view then view:Hide() end
     laid = ""
     settleTries = 0
+    staleTries = 0
     if parts and tracker then Report(parts, tracker, 0, animate) end
 end
 
@@ -851,27 +930,33 @@ function ns.Refresh(animate)
         view:Show()
 
         if not adapter then adapter = ns.Attach(body) end
+        if not adapter and ns.TellMissing then ns.TellMissing() end
         if adapter and not adapter.docked then adapter:Dock() end
 
         local headerH, m = PaintHeader(parts, tracker, width)
         local open = not Folded()
         local room = open and Room(stack, tracker, headerH) or 0
         local mode = (ns.CurrentOnly and ns.CurrentOnly() and "1" or "0") .. "|" .. ((ns.AutoHeight and ns.AutoHeight()) and "a" or string.format("%.0f", Cap()))
-        local bar = ns.API.GetSetting(ns.name, "progressBar")
-        if bar ~= "off" and bar ~= "row" and bar ~= "bottom" then bar = bar == false and "off" or "row" end
-        local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar)
+        local bar = ProgressBar()
+        local accent = (ns.MatchAccent and ns.MatchAccent()) and "1" or "0"
+        local gap = ns.BoxGap and ns.BoxGap() or 0
+        local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s|%s|%.0f", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar, accent, gap)
         body:SetShown(open and adapter ~= nil and adapter.docked)
         if adapter and adapter.holding then body:Hide() end
         local bodyH = 0
         local waiting = open and adapter and adapter.docked and adapter.Ready and not adapter:Ready() and settleTries < 40
+        local stale = open and adapter and adapter.docked and DockLookStale() and staleTries < 20
+        if not DockLookStale() then staleTries = 0 end
         if adapter and adapter.holding then
             -- The body stays hidden until the next frame shows it again.
-        elseif open and adapter and adapter.docked and room > 1 and (animate or sig ~= laid or waiting) then
+        elseif open and adapter and adapter.docked and room > 1 and (animate or sig ~= laid or waiting or stale) then
             adapter:SetRoom(room)
-            pcall(adapter.Layout, adapter)
-            if not waiting or adapter:Ready() then
+            local laidOk = pcall(adapter.Layout, adapter)
+            if stale then staleTries = staleTries + 1 end
+            if laidOk and (not waiting or adapter:Ready()) and not DockLookStale() then
                 laid = sig
                 settleTries = 40
+                staleTries = 0
             else
                 local p = _G.Polestar
                 if p and p.IsLoggedIn and p.IsLoggedIn() then
@@ -918,6 +1003,23 @@ me.On("SettingChanged", function(scope, path)
 end)
 me.On("StyleChanged", function()
     ns.Refresh(false)
+end)
+
+-- Addon fonts finish loading behind the loading screen. Strings set before that stay blank until the text is set again.
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("LOADING_SCREEN_DISABLED")
+loader:SetScript("OnEvent", function()
+    laid = ""
+    settleTries = 0
+    staleTries = 0
+    if adapter then adapter.blinked = nil end
+    local function again()
+        if ns.RetextDocked then ns.RetextDocked() end
+        ns.Refresh(true)
+    end
+    again()
+    C_Timer.After(1, again)
+    C_Timer.After(3, again)
 end)
 
 local regen = CreateFrame("Frame")

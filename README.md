@@ -4,7 +4,7 @@ Polestar's guide on the Daylight UI quest tracker, above the journey and the que
 
 ![Daylight Polestar](Screenshots/banner.png)
 
-The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath.
+The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath. Compact and Super compact stay off on the tracker; Polestar's own window keeps the mode you chose. Turning either on prints a chat line that it stays off on the tracker.
 
 ![Tracker](Screenshots/tracker.png)
 
@@ -30,18 +30,20 @@ WoW: Forever, interface `16001`.
 
 | Setting | What it does |
 | --- | --- |
-| Show the guide on the quest tracker | Docks the guide. Click the header to fold it. |
+| Show the guide on the quest tracker | Docks the guide. Click the header to fold it. If Polestar's guide window is missing, the settings say so and the guide stays in Polestar's own window. |
 | Only the current step | The tracker keeps the step you are on. Earlier steps, up next, and the step notes stay in Polestar's own window. |
-| Show the quest list | Hides the quest rows and their item buttons under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |
+| Show the quest list | Hides the quest rows, their scroll bar, item buttons and All / This zone under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |
 | Automatic height | The guide grows with the step. The quest list keeps a minimum below it. |
 | Maximum height | Used when automatic height is off. 120–600 px, then the guide scrolls. |
 | Quest tooltips | The mob, item and object tooltip that names the quest. This is Polestar's switch: turning it off here turns it off there too. |
+| Match Daylight's accent | Ticks, bars and highlights in the docked guide use Daylight UI's accent. Off keeps Polestar's accent. The tracker header and tabs always use Daylight's accent. |
+| Gap between boxes | Space between the guide, the journey and the quest list, in pixels. 0 keeps the boxes touching. |
 
 ## Text
 
 **Match the quest tracker** is the default. Quest lines use the tracker's title size, objectives use its objective size, and the letters stay that size on screen.
 
-Turn the match off to pick a font, a quest-text size and an objective size (9–22 px).
+Turn the match off to pick a font, a quest-text size and an objective size (9–22 px). Chinese and Korean names keep a font that can draw them.
 
 ## Header
 

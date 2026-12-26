@@ -1,9 +1,34 @@
 # Changelog
 
+Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
+
+## 1.1.9
+
+### Feature
+- Match Daylight's accent paints the docked guide's ticks, bars and highlights in Daylight UI's accent. Off keeps Polestar's accent.
+- Gap between boxes puts the same space under the guide and between the journey and the quest list. Default is 0.
+- If Polestar's guide window is missing, the settings and chat say so. The guide stays in Polestar's own window.
+- Turning Compact or Super compact on while the guide is on the tracker prints that it stays off there.
+
+### Fix
+- Compact and Super compact stay off while the guide is on the tracker. Polestar's own window keeps the mode you chose.
+- Reading Polestar's settings for the dock stops after the first error. The guide then uses Polestar's own values.
+- After a font change or a login, the guide text is set again so it does not stay blank. Shared fonts keep the `Interface\AddOns\` path Polestar expects.
+- Chinese and Korean names keep Polestar's script font, so they stay readable.
+- With the quest list off, the scroll bar, item buttons and All / This zone stay hidden with the list.
+- After a reload the docked guide keeps the layout a setting change applies, including the completion bar under the guide.
+- Only the current step hides and shows Up next every time it is turned on or off.
+
+### Changed
+- The quest tracker is found through Daylight UI's frame API. List updates use Daylight UI's hooks.
+
 ## 1.1.8
 
-- A long guide title uses at most two lines in the tracker header. The rest is cut off with an ellipsis.
+### Feature
 - After an update, What's new shows the changelog and a page for each installed plugin. `/valixx news` opens it again.
+
+### Fix
+- A long guide title uses at most two lines in the tracker header. The rest is cut off with an ellipsis.
 
 ## 1.1.7
 
