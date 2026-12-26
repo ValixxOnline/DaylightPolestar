@@ -45,7 +45,7 @@ Turn the match off to pick a font, a quest-text size and an objective size (9–
 
 ## Header
 
-The header shows the guide range and title. Click it to fold the guide. The three buttons on the right are:
+The header shows the guide range and title. A long title uses at most two lines, and the rest is cut off with an ellipsis. Click the header to fold the guide. The three buttons on the right are:
 
 - **Skip this step**
 - **Choose guide**

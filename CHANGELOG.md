@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+
+- A long guide title uses at most two lines in the tracker header. The rest is cut off with an ellipsis.
+
 ## 1.1.7
 
 - A welcome window lists Names, Polestar, BFC, and QoL, with install state, version, settings, and a copy link. `/valixx` opens it again.
