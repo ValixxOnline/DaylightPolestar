@@ -1,10 +1,10 @@
 # Daylight Polestar
 
-Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list.
+Polestar's guide on the Daylight UI quest tracker, above the journey and the quest list, or below the quest list.
 
 ![Daylight Polestar](Screenshots/banner.png)
 
-The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Daylight SPF's journey row and the quest list stay underneath. Compact and Super compact stay off on the tracker; Polestar's own window keeps the mode you chose. Turning either on prints a chat line that it stays off on the tracker.
+The guide frame stays Polestar's. It takes the tracker's width, header, accent line and chevron, and it folds with the header. Above the quest list, Daylight SPF's journey row and the quest list stay underneath. Below the quest list, the journey stays above the quests and the guide sits under them. Compact and Super compact stay off on the tracker; Polestar's own window keeps the mode you chose. Turning either on prints a chat line that it stays off on the tracker.
 
 ![Tracker](Screenshots/tracker.png)
 
@@ -31,6 +31,8 @@ WoW: Forever, interface `16001`.
 | Setting | What it does |
 | --- | --- |
 | Show the guide on the quest tracker | Docks the guide. Click the header to fold it. If Polestar's guide window is missing, the settings say so and the guide stays in Polestar's own window. |
+| Guide position | Above puts the guide over the journey and the quest list. Below puts it under the quest list and leaves the list in place. |
+| Target flyout on mouseover | A fold tab at the bottom left of the guide holds the target list and the action buttons. On, the tab stays hidden until the mouse is over the tracker. |
 | Only the current step | The tracker keeps the step you are on. Earlier steps, up next, and the step notes stay in Polestar's own window. |
 | Show the quest list | Hides the quest rows, their scroll bar, item buttons and All / This zone under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |
 | Automatic height | The guide grows with the step. The quest list keeps a minimum below it. |
@@ -61,7 +63,7 @@ With Daylight's tracker background on, the guide box lines up with the quest box
 
 ## Deutsch
 
-Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile.
+Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste oder unter der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile. Die Zielliste und die Aktionsbuttons liegen in einem Flyout unten links am Guide.
 
 Ab API 1.30 liegen die Optionen in den Daylight-UI-Einstellungen unter **Daylight Polestar**. Auf API 1.29 liegen sie unter **Valixx's**, Seite **Polestar**. **Match the quest tracker** ist die Schriftvoreinstellung. **Automatic height** lässt den Block mit dem Schritt mitwachsen. **Show the quest list** blendet nur die Questliste unter dem Guide aus.
 

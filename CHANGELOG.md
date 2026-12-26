@@ -2,6 +2,22 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.10
+
+### Feature
+- Guide position puts the guide above the journey and the quest list, or below the quest list. Below leaves the quest list in place. With Daylight SPF, the journey stays above the quest list. Idea from Camurabi, thank you very much.
+- A fold tab at the bottom left of the guide holds the target list and the action buttons. Click the tab to open or fold it, with the same slide as Daylight's panels. The tab and the list use the quest tracker's background, with the same 1 pixel gap as the tab column. Target flyout on mouseover keeps the tab hidden until the mouse is over the tracker.
+
+### Fix
+- The buttons and the target rows use Daylight's button border.
+- The tab column uses the quest tracker's background. With that background off, the column stays clear.
+- The target list and its fold tab take the quest tracker's shadow all around.
+- The guide no longer keeps an empty strip under the progress bar for the buttons that sit in the flyout.
+- The bag space icon is a little smaller in the open flyout, and hidden while the flyout is closed.
+- The bag space icon sits in the top right of the flyout, with the same inset as the target mark on the left.
+- The target rows and buttons stay in the flyout from the moment the world loads.
+- The flyout is only as wide as the target rows. The bag icon no longer stretches it to the guide's width.
+
 ## 1.1.9
 
 ### Feature
