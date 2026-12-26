@@ -898,6 +898,19 @@ function ns.Attach(holder)
         return true
     end
 
+    -- The guide keeps a strip under the progress bar for Polestar's docked buttons.
+    -- Those buttons sit in the flyout, so the strip stays empty unless the reserve is cleared.
+    local function HoldButtonDock()
+        local buttons = p.QoL and p.QoL.Buttons
+        if not (buttons and type(buttons.DockHeight) == "function") or adapter.dockHeight then return end
+        adapter.dockHeight = buttons.DockHeight
+        function buttons.DockHeight(...)
+            if adapter.docked and ns.flyButtons then return 0 end
+            return adapter.dockHeight(...)
+        end
+    end
+    HoldButtonDock()
+
     function adapter:Dock()
         if self.docked or InCombatLockdown() then return false end
         self.docked = true

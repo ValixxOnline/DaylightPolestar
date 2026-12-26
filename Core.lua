@@ -65,7 +65,7 @@ local moduleSpec = {
     defaults = {
         show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
         matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
-        tabsHover = false, progressBar = "row", matchAccent = true, boxGap = 0,
+        tabsHover = false, buttonsHover = false, progressBar = "row", matchAccent = true, boxGap = 0, dockSide = "above",
     },
     options = { pages = { {
         id = "main",
@@ -83,7 +83,16 @@ local moduleSpec = {
                         type = "toggle",
                         key = "show",
                         label = "Show the guide on the quest tracker",
-                        desc = "Polestar's guide sits above the journey and the quest list, in the tracker's own look. Click its header to fold it.",
+                        desc = "Polestar's guide sits on the quest tracker, in the tracker's own look. Click its header to fold it.",
+                    },
+                    {
+                        type = "dropdown",
+                        key = "dockSide",
+                        label = "Guide position",
+                        desc = "Above puts the guide over the journey and the quest list. Below puts it under the quest list. With Daylight SPF, below keeps the journey above the quest list.",
+                        values = { above = "Above the quest list", below = "Below the quest list" },
+                        order = { "above", "below" },
+                        fallback = "above",
                     },
                     {
                         type = "toggle",
@@ -96,6 +105,12 @@ local moduleSpec = {
                         key = "tabsHover",
                         label = "Tabs on mouseover",
                         desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
+                    },
+                    {
+                        type = "toggle",
+                        key = "buttonsHover",
+                        label = "Target flyout on mouseover",
+                        desc = "The fold tab at the bottom left of the guide stays hidden until the mouse is over the tracker. Click the tab to open or fold the target list and the action buttons.",
                     },
                     {
                         type = "toggle",
@@ -123,7 +138,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "showQuests",
                         label = "Show the quest list",
-                        desc = "The quests under the guide. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
+                        desc = "The quest list on the tracker. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
                     },
                     {
                         type = "toggle",
@@ -219,6 +234,10 @@ end
 
 function ns.AutoHeight()
     return API.GetSetting(ADDON, "autoHeight") ~= false
+end
+
+function ns.BelowQuests()
+    return API.GetSetting(ADDON, "dockSide") == "below"
 end
 
 function ns.BoxGap()
