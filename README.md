@@ -32,7 +32,11 @@ WoW: Forever, interface `16001`.
 | --- | --- |
 | Show the guide on the quest tracker | Docks the guide. Click the header to fold it. If Polestar's guide window is missing, the settings say so and the guide stays in Polestar's own window. |
 | Guide position | Above puts the guide over the journey and the quest list. Below puts it under the quest list and leaves the list in place. |
-| Target flyout on mouseover | A fold tab at the bottom left of the guide holds the target list and the action buttons. On, the tab stays hidden until the mouse is over the tracker. |
+| Target flyout | The fold tab holds targeting, quest items and the other action buttons. Off leaves those buttons where Polestar places them. |
+| Target flyout on mouseover | The fold tab stays hidden until the mouse is over the tracker. |
+| Hide background | The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on. |
+| Move the target flyout | Drag the fold tab to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide. |
+| Reset flyout position | Puts the target flyout back at the bottom left of the guide. A right-click on the fold tab does the same. |
 | Only the current step | The tracker keeps the step you are on. Earlier steps, up next, and the step notes stay in Polestar's own window. |
 | Show the quest list | Hides the quest rows, their scroll bar, item buttons and All / This zone under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |
 | Automatic height | The guide grows with the step. The quest list keeps a minimum below it. |
@@ -40,6 +44,10 @@ WoW: Forever, interface `16001`.
 | Quest tooltips | The mob, item and object tooltip that names the quest. This is Polestar's switch: turning it off here turns it off there too. |
 | Match Daylight's accent | Ticks, bars and highlights in the docked guide use Daylight UI's accent. Off keeps Polestar's accent. The tracker header and tabs always use Daylight's accent. |
 | Gap between boxes | Space between the guide, the journey and the quest list, in pixels. 0 keeps the boxes touching. |
+| Level-up notice | Center of the screen shows the heads-up card on its own. Polestar's setting leaves Where it shows to Polestar. |
+| Level-up notice scale | Size of that card while it is in the center. 1 keeps Polestar's size. |
+| Move the level-up notice | Drag the card to place it. Until it is moved, it stays in the center of the screen. |
+| Reset level-up notice position | Puts the card back in the center of the screen. |
 
 ## Text
 
@@ -63,7 +71,7 @@ With Daylight's tracker background on, the guide box lines up with the quest box
 
 ## Deutsch
 
-Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste oder unter der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile. Die Zielliste und die Aktionsbuttons liegen in einem Flyout unten links am Guide.
+Daylight Polestar setzt Polestars Guide auf den Quest-Tracker von Daylight UI, über der Reise und der Questliste oder unter der Questliste. Der Guide behält Polestars Fensterinhalt und bekommt Daylights Kopfzeile, Akzentlinie und Chevron. Einklappen geht über die Kopfzeile. Die Zielliste und die Aktionsbuttons liegen in einem Flyout unten links am Guide. Mit **Move the target flyout** lässt sich das Flyout verschieben. Ohne eigene Position bleibt es an dieser Kante.
 
 Ab API 1.30 liegen die Optionen in den Daylight-UI-Einstellungen unter **Daylight Polestar**. Auf API 1.29 liegen sie unter **Valixx's**, Seite **Polestar**. **Match the quest tracker** ist die Schriftvoreinstellung. **Automatic height** lässt den Block mit dem Schritt mitwachsen. **Show the quest list** blendet nur die Questliste unter dem Guide aus.
 

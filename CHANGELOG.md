@@ -2,6 +2,22 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.11
+
+### Feature
+- The level-up notice sits in the center of the screen as its own window, in the quest tracker's look. Level-up notice can follow Polestar's Where it shows instead.
+- Target flyout in the settings turns the flyout off. Targeting, quest items and the other action buttons then stay where Polestar places them.
+- Hide background clears the target flyout's background and shadow. The settings are grouped as Guide, Target flyout, Quest list, Look and Text.
+- Move the target flyout lets the fold tab be dragged. The bottom left of the guide stays the default. Reset flyout position, or a right-click on the tab, puts it back there.
+- The level-up notice can be scaled, and Move the level-up notice lets the card be dragged. The center of the screen stays the default. Reset level-up notice position puts it back there.
+- 8 performance improvements. The flyout and its buttons update when the fade, the mouse, the slide or a button position changes. The bags are read again when they change, and a quest item icon is requested once. Button skins, the level-up notice and the guide accent are painted again when their look changes.
+
+### Fix
+- With Daylight SPF off, Shortest Path Forever's journey sits under the quest list with the same Gap between boxes, its own width, and the quest list's left edge.
+- A quest's use item gets Daylight's item button when it is in the bags, even if the quest log does not report it. Discipline's Executor's Motivator is one of those.
+- The target flyout keeps its chevron, sizes to the buttons and targets it shows, and opens with those icons. Dock to Window lays them in a row, otherwise a column. With the flyout off, that row stays only as tall as the buttons. The bag button shows only when Polestar's bag space is low.
+- With targets in the open flyout, the quest item stays in the flyout. The buttons and target rows stay above the flyout background.
+
 ## 1.1.10
 
 ### Feature
