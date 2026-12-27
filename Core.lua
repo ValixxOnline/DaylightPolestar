@@ -65,14 +65,14 @@ local moduleSpec = {
     defaults = {
         show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
         matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
-        tabsHover = false, buttonsHover = false, progressBar = "row", matchAccent = true, boxGap = 0, dockSide = "above",
+        tabsHover = false, flyout = true, buttonsHover = false, flyoutFree = false, hideFlyoutBack = false, progressBar = "row", matchAccent = true, boxGap = 0, dockSide = "above", noticePlace = "center", noticeScale = 1, noticeFree = false,
     },
     options = { pages = { {
         id = "main",
         label = "Tracker",
         groups = {
             {
-                label = "Quest tracker",
+                label = "Guide",
                 items = {
                     {
                         type = "text",
@@ -102,15 +102,94 @@ local moduleSpec = {
                     },
                     {
                         type = "toggle",
-                        key = "tabsHover",
-                        label = "Tabs on mouseover",
-                        desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
+                        key = "autoHeight",
+                        label = "Automatic height",
+                        desc = "The guide grows to fit the step, so the current step is not cut off. The quest list keeps a minimum below it. Turn this off to set a maximum height.",
+                    },
+                    {
+                        type = "slider",
+                        key = "maxHeight",
+                        label = "Maximum height",
+                        desc = "How tall the guide may grow before it scrolls. The quest list keeps the room below that.",
+                        min = 120, max = 600, step = 10, unit = "px",
+                        hidden = function(get) return get("autoHeight") ~= false end,
+                    },
+                },
+            },
+            {
+                label = "Target flyout",
+                items = {
+                    {
+                        type = "toggle",
+                        key = "flyout",
+                        label = "Target flyout",
+                        desc = "The fold tab holds targeting, quest items and the other action buttons. Off leaves those buttons where Polestar places them and hides the flyout.",
                     },
                     {
                         type = "toggle",
                         key = "buttonsHover",
                         label = "Target flyout on mouseover",
                         desc = "The fold tab at the bottom left of the guide stays hidden until the mouse is over the tracker. Click the tab to open or fold the target list and the action buttons.",
+                        hidden = function(get) return get("flyout") == false end,
+                    },
+                    {
+                        type = "toggle",
+                        key = "hideFlyoutBack",
+                        label = "Hide background",
+                        desc = "The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on.",
+                        hidden = function(get) return get("flyout") == false end,
+                    },
+                    {
+                        type = "toggle",
+                        key = "flyoutFree",
+                        label = "Move the target flyout",
+                        desc = "Drag the fold tab to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide.",
+                        hidden = function(get) return get("flyout") == false end,
+                    },
+                    {
+                        type = "button",
+                        label = "Reset flyout position",
+                        text = "Reset",
+                        desc = "Puts the target flyout back at the bottom left of the guide. A right-click on the fold tab does the same.",
+                        hidden = function(get) return get("flyout") == false or get("flyoutFree") ~= true end,
+                        func = function() if ns.ResetFlyout then ns.ResetFlyout() end end,
+                    },
+                },
+            },
+            {
+                label = "Quest list",
+                items = {
+                    {
+                        type = "toggle",
+                        key = "showQuests",
+                        label = "Show the quest list",
+                        desc = "The quest list on the tracker. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
+                    },
+                    {
+                        type = "toggle",
+                        label = "Quest tooltips",
+                        desc = "Names the quest a mob, item or object is for, on its tooltip, with your progress. This is Polestar's own switch: turning it off here turns it off there too.",
+                        get = function()
+                            local p = _G.Polestar
+                            if not p or type(p.Get) ~= "function" then return true end
+                            return p.Get("qol.questTooltips") ~= false
+                        end,
+                        set = function(on)
+                            local p = _G.Polestar
+                            if p and type(p.Set) == "function" then p.Set("qol.questTooltips", on and true or false) end
+                        end,
+                        default = function() return true end,
+                    },
+                },
+            },
+            {
+                label = "Look",
+                items = {
+                    {
+                        type = "toggle",
+                        key = "tabsHover",
+                        label = "Tabs on mouseover",
+                        desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
                     },
                     {
                         type = "toggle",
@@ -135,39 +214,36 @@ local moduleSpec = {
                         min = 0, max = 40, step = 1, unit = "px",
                     },
                     {
-                        type = "toggle",
-                        key = "showQuests",
-                        label = "Show the quest list",
-                        desc = "The quest list on the tracker. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
-                    },
-                    {
-                        type = "toggle",
-                        key = "autoHeight",
-                        label = "Automatic height",
-                        desc = "The guide grows to fit the step, so the current step is not cut off. The quest list keeps a minimum below it. Turn this off to set a maximum height.",
+                        type = "dropdown",
+                        key = "noticePlace",
+                        label = "Level-up notice",
+                        desc = "Center of the screen shows the heads-up card on its own, in the quest tracker's look. Polestar's setting uses Where it shows in Polestar's Alerts and toasts: above the window, below it, or its own spot.",
+                        values = { center = "Center of the screen", polestar = "Polestar's setting" },
+                        order = { "center", "polestar" },
+                        fallback = "center",
                     },
                     {
                         type = "slider",
-                        key = "maxHeight",
-                        label = "Maximum height",
-                        desc = "How tall the guide may grow before it scrolls. The quest list keeps the room below that.",
-                        min = 120, max = 600, step = 10, unit = "px",
-                        hidden = function(get) return get("autoHeight") ~= false end,
+                        key = "noticeScale",
+                        label = "Level-up notice scale",
+                        desc = "Size of the heads-up card while Level-up notice is Center of the screen. 1 keeps the size Polestar gives it.",
+                        min = 0.5, max = 2, step = 0.05, unit = "x",
+                        hidden = function(get) return get("noticePlace") == "polestar" end,
                     },
                     {
                         type = "toggle",
-                        label = "Quest tooltips",
-                        desc = "Names the quest a mob, item or object is for, on its tooltip, with your progress. This is Polestar's own switch: turning it off here turns it off there too.",
-                        get = function()
-                            local p = _G.Polestar
-                            if not p or type(p.Get) ~= "function" then return true end
-                            return p.Get("qol.questTooltips") ~= false
-                        end,
-                        set = function(on)
-                            local p = _G.Polestar
-                            if p and type(p.Set) == "function" then p.Set("qol.questTooltips", on and true or false) end
-                        end,
-                        default = function() return true end,
+                        key = "noticeFree",
+                        label = "Move the level-up notice",
+                        desc = "Drag the heads-up card to place it. Until it is moved, it stays in the center of the screen.",
+                        hidden = function(get) return get("noticePlace") == "polestar" end,
+                    },
+                    {
+                        type = "button",
+                        label = "Reset level-up notice position",
+                        text = "Reset",
+                        desc = "Puts the heads-up card back in the center of the screen.",
+                        hidden = function(get) return get("noticePlace") == "polestar" or get("noticeFree") ~= true end,
+                        func = function() if ns.ResetNotice then ns.ResetNotice() end end,
                     },
                 },
             },

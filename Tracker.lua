@@ -13,8 +13,9 @@ local QUEST_MIN = 100
 local FOLD = math.pi / 2
 
 local view, header, body, box, adapter
-local ButtonsDocked, PlaceButtons, PaintFly
-local TabRailOpen
+local ButtonsDocked, PlaceButtons, PaintFly, PlaceSpfJourney, PlaceNotice
+local TabRailOpen, GuideEdge, OverFlyCorner
+local FlyFree, PlaceFlyAnchor, FlyOpensRight, ArmFlyDrag, FlyPlaceSig
 local Fly = {}
 local refreshing = false
 local pending = false
@@ -33,6 +34,7 @@ local function Folded()
 end
 
 local listWatched = false
+local itemsSyncWrapped = false
 
 local function QuestsHidden()
     return ns.ShowQuests and not ns.ShowQuests()
@@ -88,7 +90,186 @@ local function HideIfOff()
     if parts and tracker then HideQuestBits(parts, tracker) end
 end
 
+-- Daylight shows a quest item button only when the game reports one. A provided
+-- use item the log leaves out, such as Discipline's Executor's Motivator, still
+-- gets that button while it is in the bags.
+local ITEM_FALLBACK_ICON = 134400
+
+local function PlainNumber(v)
+    v = ns.Plain(v)
+    if type(v) == "number" then return v end
+end
+
+local itemAsked = {}
+
+local function ItemIcon(id)
+    if id and not itemAsked[id] and C_Item and C_Item.RequestLoadItemDataByID then
+        itemAsked[id] = true
+        pcall(C_Item.RequestLoadItemDataByID, id)
+    end
+    local icon
+    if C_Item and C_Item.GetItemIconByID then
+        local ok, tex = pcall(C_Item.GetItemIconByID, id)
+        icon = ok and ns.Plain(tex) or nil
+    end
+    if not icon and GetItemIcon then
+        local ok, tex = pcall(GetItemIcon, id)
+        icon = ok and ns.Plain(tex) or nil
+    end
+    if type(icon) ~= "number" and type(icon) ~= "string" then icon = ITEM_FALLBACK_ICON end
+    return icon
+end
+
+local bagRows, bagDirty = nil, true
+
+local function BagRows()
+    if bagRows and not bagDirty then return bagRows end
+    bagDirty = false
+    local rows, counts = {}, {}
+    local bags = C_Container
+    if not (bags and bags.GetContainerNumSlots) then
+        bagRows = { rows = rows, counts = counts }
+        return bagRows
+    end
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    for bag = 0, last do
+        local okSlots, slots = pcall(bags.GetContainerNumSlots, bag)
+        slots = okSlots and PlainNumber(slots) or 0
+        for slot = 1, slots do
+            local id
+            if bags.GetContainerItemID then
+                local ok, got = pcall(bags.GetContainerItemID, bag, slot)
+                id = ok and PlainNumber(got) or nil
+            end
+            local stack = 1
+            if bags.GetContainerItemInfo then
+                local ok, info = pcall(bags.GetContainerItemInfo, bag, slot)
+                if ok and type(info) == "table" then
+                    id = id or PlainNumber(info.itemID)
+                    stack = PlainNumber(info.stackCount) or 1
+                end
+            end
+            if id then
+                if not counts[id] then rows[#rows + 1] = id end
+                counts[id] = (counts[id] or 0) + stack
+            end
+        end
+    end
+    bagRows = { rows = rows, counts = counts }
+    return bagRows
+end
+
+local function BagCount(itemID)
+    if not itemID then return end
+    local total = BagRows().counts[itemID]
+    if total and total > 0 then return total end
+end
+
+local function HeldItem(id, stack)
+    id = PlainNumber(id)
+    if not id or id <= 0 then return end
+    local count = PlainNumber(stack) or BagCount(id)
+    if not count then
+        local n
+        if C_Item and C_Item.GetItemCount then
+            local ok, got = pcall(C_Item.GetItemCount, id, false, true)
+            n = ok and PlainNumber(got) or nil
+        end
+        if not n and GetItemCount then
+            local ok, got = pcall(GetItemCount, id, false, true)
+            n = ok and PlainNumber(got) or nil
+        end
+        if n and n > 0 then count = n end
+    end
+    if not count or count < 1 then return end
+    return id, ItemIcon(id), count
+end
+
+local function StepUseItem(questID)
+    local QoL = _G.Polestar and _G.Polestar.QoL
+    if not (questID and QoL and type(QoL.CurrentStep) == "function") then return end
+    local ok, view = pcall(QoL.CurrentStep)
+    if not ok or type(view) ~= "table" or type(view.goals) ~= "table" then return end
+    for i = 1, #view.goals do
+        local goal = view.goals[i]
+        if type(goal) == "table" and goal.t == "use" and goal.quest == questID and goal.status ~= "done" and goal.status ~= "skipped" then
+            local id, icon, count = HeldItem(goal.item)
+            if id then return id, icon, count end
+        end
+    end
+end
+
+local function QuestUseItem(questID)
+    local id, icon, count = StepUseItem(questID)
+    if id then return id, icon, count end
+    local Q = _G.Polestar and _G.Polestar.QuestDB
+    if not (questID and Q and type(Q.UsesOnly) == "function") then return end
+    if Q.IsLoaded and not Q.IsLoaded() and type(Q.Load) == "function" then pcall(Q.Load) end
+    if not (Q.IsLoaded and Q.IsLoaded()) then return end
+    local snap = BagRows()
+    for i = 1, #snap.rows do
+        local itemID = snap.rows[i]
+        local ok, uses = pcall(Q.UsesOnly, questID, itemID)
+        if ok and uses then return HeldItem(itemID, snap.counts[itemID]) end
+    end
+end
+
+local function FillMissingQuestItems(blocks)
+    if type(blocks) ~= "table" then return false end
+    local filled = false
+    for _, block in ipairs(blocks) do
+        local q = block and block.kind == "quest" and block.quest
+        if q and q.state == "active" and q.id then
+            if q.item and (not q.item.icon or q.item.icon == ITEM_FALLBACK_ICON) then
+                local id = type(q.item.link) == "string" and tonumber(q.item.link:match("item:(%d+)"))
+                local icon = id and ItemIcon(id)
+                if icon and icon ~= q.item.icon then
+                    q.item.icon = icon
+                    filled = true
+                end
+            elseif not q.item then
+                local ok, id, icon, count = pcall(QuestUseItem, q.id)
+                if ok and id then
+                    q.item = { link = "item:" .. id, icon = icon, charges = count }
+                    filled = true
+                end
+            end
+        end
+    end
+    return filled
+end
+
+local function QuestItemsNeedFill(blocks)
+    if type(blocks) ~= "table" then return false end
+    for _, block in ipairs(blocks) do
+        local q = block and block.kind == "quest" and block.quest
+        if q and q.state == "active" and q.id then
+            if not q.item or not q.item.icon or q.item.icon == ITEM_FALLBACK_ICON then return true end
+        end
+    end
+    return false
+end
+
+local function PaintMissingQuestItems()
+    local parts = Quests()
+    local items = parts and parts.Items
+    if not (items and type(items.blocks) == "table") then return end
+    if not bagDirty and not QuestItemsNeedFill(items.blocks) then return end
+    if not FillMissingQuestItems(items.blocks) then return end
+    if InCombatLockdown() then pending = true; return end
+    if items.Sync then items.Sync(items.blocks, items.frames) end
+end
+
 local function WatchQuestList(parts, tracker)
+    local items = parts and parts.Items
+    if items and not itemsSyncWrapped then
+        local wrapped = me.Wrap(items, "Sync", function(original, blocks, frames, ...)
+            FillMissingQuestItems(blocks)
+            return original(blocks, frames, ...)
+        end)
+        if wrapped then itemsSyncWrapped = true end
+    end
+    PaintMissingQuestItems()
     if listWatched or not (tracker.view and tracker.FitBox) then return end
     listWatched = true
     me.Hook(tracker, "FitBox", HideIfOff)
@@ -331,13 +512,22 @@ local function Build()
     body:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
 
     view:SetScript("OnUpdate", function()
-        local ok, err = pcall(function()
-            if PaintFly then PaintFly() end
-            if PlaceButtons and ButtonsDocked() and not InCombatLockdown() then PlaceButtons() end
-        end)
-        if not ok and not ns.heard then
-            ns.heard = true
-            print("|cff66ccffDaylight Polestar|r: " .. tostring(err))
+        local alpha = ns.Plain(view:GetAlpha()) or 1
+        local mouse = view:IsMouseOver() and true or false
+        if not mouse and view.rail and view.rail:IsShown() and view.rail:IsMouseOver() then mouse = true end
+        if not mouse and Fly.tab and Fly.tab:IsShown() and Fly.tab:IsMouseOver() then mouse = true end
+        if not mouse and Fly.panel and Fly.panel:IsShown() and Fly.panel:IsMouseOver() then mouse = true end
+        local moved = Fly.placedOpen and Fly.placedSig and FlyPlaceSig and Fly.placedSig ~= FlyPlaceSig()
+        if Fly.slideT or Fly.dragging or moved or Fly.flyAlpha ~= alpha or Fly.flyMouse ~= mouse then
+            Fly.flyAlpha, Fly.flyMouse = alpha, mouse
+            local ok, err = pcall(function()
+                if PaintFly then PaintFly() end
+                if PlaceButtons and ButtonsDocked() and not InCombatLockdown() then PlaceButtons() end
+            end)
+            if not ok and not ns.heard then
+                ns.heard = true
+                print("|cff66ccffDaylight Polestar|r: " .. tostring(err))
+            end
         end
         if API.GetSetting(ns.name, "tabsHover") ~= true then return end
         local rail = view.rail
@@ -502,13 +692,40 @@ local function FadeDelay()
     return 4.5
 end
 
+local function Shown(frame)
+    if not (frame and frame.IsShown) then return false end
+    local ok, shown = pcall(frame.IsShown, frame)
+    return ok and ns.Plain(shown) == true
+end
+
+local function Over(frame)
+    if not Shown(frame) then return false end
+    if type(frame.IsMouseOver) == "function" then
+        local ok, hit = pcall(frame.IsMouseOver, frame)
+        if ok and ns.Plain(hit) == true then return true end
+    end
+    if type(frame.GetLeft) ~= "function" or type(frame.GetRight) ~= "function" or type(frame.GetTop) ~= "function" or type(frame.GetBottom) ~= "function" then
+        return false
+    end
+    local left, right = ns.Plain(frame:GetLeft()), ns.Plain(frame:GetRight())
+    local top, bottom = ns.Plain(frame:GetTop()), ns.Plain(frame:GetBottom())
+    local scale = ns.Plain(frame.GetEffectiveScale and frame:GetEffectiveScale())
+    if type(left) ~= "number" or type(right) ~= "number" or type(top) ~= "number" or type(bottom) ~= "number" then return false end
+    if type(scale) ~= "number" or scale <= 0 then return false end
+    local x, y = GetCursorPosition()
+    if type(x) ~= "number" or type(y) ~= "number" then return false end
+    x, y = x / scale, y / scale
+    return x >= left and x <= right and y >= bottom and y <= top
+end
+
 local function PointerOnGuide()
-    if not view or not view:IsShown() then return false end
-    if view:IsMouseOver() then return true end
-    local rail = view.rail
-    if rail and rail:IsShown() and rail:IsMouseOver() then return true end
-    if Fly.tab and Fly.tab:IsShown() and Fly.tab:IsMouseOver() then return true end
-    return Fly.panel and Fly.panel:IsShown() and Fly.panel:IsMouseOver() and true or false
+    if not Shown(view) then return false end
+    if Over(view) or Over(box) then return true end
+    if Over(view.rail) then return true end
+    if Over(Fly.tab) or Over(Fly.panel) then return true end
+    local _, tracker = Quests()
+    if tracker and (Over(tracker.view) or Over(tracker.box)) then return true end
+    return OverFlyCorner and OverFlyCorner() or false
 end
 
 -- Tabs on mouseover follow the quest tracker's fade: up while the pointer is there,
@@ -824,6 +1041,8 @@ local BUTTONS = {
     "PolestarBagButton",
 }
 
+local buttonsSkinned
+
 local function SkinButton(btn, on)
     if not btn then return end
     if on then
@@ -845,6 +1064,9 @@ end
 
 local function SkinButtons()
     local docked = ButtonsDocked()
+    if buttonsSkinned == docked and not Fly.skinDirty then return end
+    buttonsSkinned = docked
+    Fly.skinDirty = nil
     for _, name in ipairs(BUTTONS) do
         SkinButton(_G[name], docked)
     end
@@ -869,17 +1091,34 @@ local function ButtonHolder()
     end
 end
 
+local function BagWanted()
+    local bag = _G.PolestarBagButton
+    return bag and (bag.spare or bag.junk) and true or false
+end
+
 local function FlyHasContent()
     for _, name in ipairs(BUTTONS) do
         local btn = _G[name]
-        if btn and btn.IsShown and (btn:IsShown() or (name == "PolestarBagButton" and Fly.bagHeld)) then return true end
+        if name == "PolestarBagButton" then
+            if BagWanted() and (Shown(btn) or Fly.bagHeld or Fly.hosted) then return true end
+        elseif Shown(btn) then
+            return true
+        end
     end
     for i = 1, 8 do
-        local row = _G["PolestarTargetRow" .. i]
-        if row and row.IsShown and row:IsShown() then return true end
+        if Shown(_G["PolestarTargetRow" .. i]) then return true end
     end
     local mark = _G.PolestarTargetAnchor
-    return mark and mark.IsShown and mark:IsShown() and true or false
+    return Shown(mark) or (mark and mark.wanted == true) or false
+end
+
+-- A button refresh can hide the row for a frame. The tab stays through that gap.
+local function FlyContentReady()
+    if FlyHasContent() then
+        Fly.contentAt = GetTime()
+        return true
+    end
+    return ButtonsDocked() and type(Fly.contentAt) == "number" and GetTime() - Fly.contentAt < 0.6
 end
 
 local function EachFlyFrame(add)
@@ -892,16 +1131,31 @@ local function EachFlyFrame(add)
     end
 end
 
+local function FlyLabel(frame)
+    if type(frame.GetObjectType) ~= "function" then return false end
+    local ok, kind = pcall(frame.GetObjectType, frame)
+    return ok and kind == "FontString"
+end
+
 local function FlyBounds()
     local left, bottom, right, top
     local bag = Fly.hosted and _G.PolestarBagButton
     EachFlyFrame(function(frame)
         if bag and (frame == bag or frame == bag.Label) then return end
-        if not (frame and frame.IsShown and frame:IsShown() and frame.GetLeft and frame:GetLeft()) then return end
-        local scale = frame.GetEffectiveScale and frame:GetEffectiveScale() or 1
-        local l, b = frame:GetLeft() * scale, frame:GetBottom() * scale
-        local r = (frame.GetRight and frame:GetRight() or frame:GetLeft()) * scale
-        local t = (frame.GetTop and frame:GetTop() or frame:GetBottom()) * scale
+        if not Shown(frame) or type(frame.GetLeft) ~= "function" then return end
+        -- Buttons carry GetText too. An icon button's text is empty, and that must still count.
+        if FlyLabel(frame) then
+            local ok, text = pcall(frame.GetText, frame)
+            text = ok and ns.Plain(text) or nil
+            if type(text) ~= "string" or text == "" then return end
+        end
+        local scale = ns.Plain(frame.GetEffectiveScale and frame:GetEffectiveScale()) or 1
+        local l, b = ns.Plain(frame:GetLeft()), ns.Plain(frame.GetBottom and frame:GetBottom())
+        local r, t = ns.Plain(frame.GetRight and frame:GetRight()), ns.Plain(frame.GetTop and frame:GetTop())
+        if type(l) ~= "number" or type(b) ~= "number" or type(scale) ~= "number" then return end
+        r = type(r) == "number" and r or l
+        t = type(t) == "number" and t or b
+        l, b, r, t = l * scale, b * scale, r * scale, t * scale
         left = left and math.min(left, l) or l
         bottom = bottom and math.min(bottom, b) or b
         right = right and math.max(right, r) or r
@@ -910,16 +1164,87 @@ local function FlyBounds()
     return left, bottom, right, top
 end
 
-local function GuideEdge()
+-- Dock to Window lays the buttons in a row. Off, they stay a column.
+local function FlyHorizontal()
+    local p = _G.Polestar
+    return p and p.Get and p.Get("qol.buttonDock") == true
+end
+
+local function FlyRows()
+    local rows = {}
+    for i = 1, 8 do
+        local row = _G["PolestarTargetRow" .. i]
+        if row then rows[#rows + 1] = row end
+    end
+    return rows
+end
+
+local function QuietFlyLabels()
+    local dock = FlyHorizontal()
+    for _, name in ipairs(BUTTONS) do
+        local label = _G[name] and _G[name].Label
+        if label and label.Hide and label.GetText then
+            local ok, text = pcall(label.GetText, label)
+            text = ok and ns.Plain(text) or nil
+            if dock or type(text) ~= "string" or text == "" then label:Hide() end
+        end
+    end
+end
+
+-- Shown buttons sit next to each other. Hidden slots and the dock row's gap stay out.
+local function PackFlyButtons(holder)
+    if not (holder and holder.GetWidth) then return end
+    local row = FlyHorizontal()
+    local gap = 6
+    local x, y = 0, 0
+    local function place(btn)
+        if not (btn and btn.ClearAllPoints and btn.SetPoint) then return end
+        local w = ns.Plain(btn:GetWidth()) or 28
+        local h = ns.Plain(btn:GetHeight()) or 28
+        btn:ClearAllPoints()
+        if row then
+            btn:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", x, 0)
+            x = x + w + gap
+        else
+            btn:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+            y = y + h + gap
+        end
+    end
+    local target, anchor = _G.PolestarTargetButton, _G.PolestarTargetAnchor
+    if Shown(anchor) or Shown(target) then place(target or anchor) end
+    place(Shown(_G.PolestarRareButton) and _G.PolestarRareButton or nil)
+    place(Shown(_G.PolestarQuestItemButton) and _G.PolestarQuestItemButton or nil)
+    place(Shown(_G.PolestarHearthButton) and _G.PolestarHearthButton or nil)
+    local buttons = _G.Polestar and _G.Polestar.QoL and _G.Polestar.QoL.Buttons
+    if buttons and type(buttons.PlaceList) == "function" and target then
+        local side = row and "below" or "right"
+        pcall(buttons.PlaceList, target, anchor, FlyRows(), nil, side)
+    end
+    QuietFlyLabels()
+end
+
+function GuideEdge()
     local edge = view
     local _, tracker = Quests()
     local panel = tracker and tracker.box
-    if panel and panel.IsShown and panel:IsShown() then
-        local top, ours = panel:GetTop(), view:GetTop()
-        if top and ours and top + 2 >= ours then edge = panel end
+    if Shown(panel) then
+        local top, ours = ns.Plain(panel:GetTop()), ns.Plain(view and view:GetTop())
+        if type(top) == "number" and type(ours) == "number" and top + 2 >= ours then edge = panel end
     end
-    if edge == view and box and box:IsShown() then edge = box end
+    if edge == view and Shown(box) then edge = box end
     return edge
+end
+
+function OverFlyCorner()
+    local edge = GuideEdge()
+    if not (edge and edge.GetLeft and edge.GetBottom) then return false end
+    local left, bottom = ns.Plain(edge:GetLeft()), ns.Plain(edge:GetBottom())
+    local scale = ns.Plain(edge:GetEffectiveScale())
+    if type(left) ~= "number" or type(bottom) ~= "number" or type(scale) ~= "number" or scale <= 0 then return false end
+    local x, y = GetCursorPosition()
+    if type(x) ~= "number" or type(y) ~= "number" then return false end
+    x, y = x / scale, y / scale
+    return x >= left - 20 and x <= left + 2 and y >= bottom - 2 and y <= bottom + 36
 end
 
 local TAB_GREY = { 0.55, 0.55, 0.58 }
@@ -939,13 +1264,25 @@ local function FlyTab()
     if Fly.tab then return Fly.tab end
     local tab = CreateFrame("Button", nil, UIParent)
     tab:SetSize(17, 34)
-    tab:RegisterForClicks("LeftButtonUp")
+    tab:SetClampedToScreen(false)
+    tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    tab:RegisterForDrag("LeftButton")
     tab.icon = tab:CreateTexture(nil, "OVERLAY")
     tab.icon:SetTexture(API.Media and API.Media("ui-chevron.png") or "Interface\\AddOns\\DaylightUI\\Media\\ui-chevron.png")
     tab.icon:SetSize(12, 12)
     tab.icon:SetPoint("CENTER", tab, "CENTER", -1, 0)
-    tab:SetScript("OnClick", function()
+    tab:SetScript("OnMouseDown", function()
+        Fly.dragged = nil
+    end)
+    tab:SetScript("OnClick", function(_, button)
+        if Fly.dragged then Fly.dragged = nil; return end
         if InCombatLockdown() then pending = true; return end
+        if button == "RightButton" then
+            if not (FlyFree and FlyFree()) then return end
+            if ns.ResetFlyout then ns.ResetFlyout() end
+            return
+        end
+        if Fly.folded == nil then Fly.folded = true end
         Fly.folded = not Fly.folded
         if PaintFly then PaintFly() end
         if PlaceButtons then PlaceButtons() end
@@ -954,6 +1291,10 @@ local function FlyTab()
         PaintTabIcon(true)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(Fly.folded and "Show targets" or "Fold targets away", 1, 1, 1)
+        if FlyFree and FlyFree() then
+            GameTooltip:AddLine("Drag to move", 1, 1, 1)
+            GameTooltip:AddLine("Right-click to put it back on the guide", 1, 1, 1)
+        end
         GameTooltip:Show()
     end)
     tab:SetScript("OnLeave", function()
@@ -970,9 +1311,11 @@ local function FlyTab()
     local panel = CreateFrame("Frame", nil, clip)
     panel:SetSize(40, 40)
     panel:EnableMouse(false)
+    panel:RegisterForDrag("LeftButton")
     panel:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
     Fly.panel = panel
     Fly.slide = 0
+    if ArmFlyDrag then ArmFlyDrag(tab, panel) end
     return tab
 end
 
@@ -986,7 +1329,7 @@ local function PaintQuestBack(frame)
             if child.bg then child:Hide() end
         end
     end
-    local boxed = Setting("box") == true
+    local boxed = Setting("box") == true and API.GetSetting(ns.name, "hideFlyoutBack") ~= true
     frame.back:SetShown(boxed)
     if not boxed then return end
     local style = DUI.Style
@@ -1023,20 +1366,143 @@ local function SlideFly(goal)
 end
 
 local function PointerOnFly()
-    if Fly.tab and Fly.tab:IsShown() and Fly.tab:IsMouseOver() then return true end
-    if Fly.panel and Fly.panel:IsShown() and Fly.panel:IsMouseOver() then return true end
+    if Over(Fly.tab) or Over(Fly.panel) then return true end
     local hit = false
     EachFlyFrame(function(frame)
-        if hit or not (frame and frame.GetObjectType and frame.IsShown and frame:IsShown() and frame.IsMouseOver) then return end
-        local kind = frame:GetObjectType()
-        if kind ~= "Button" and kind ~= "Frame" then return end
-        if frame:IsMouseOver() then hit = true end
+        if hit or not frame or type(frame.GetObjectType) ~= "function" then return end
+        local ok, kind = pcall(frame.GetObjectType, frame)
+        if not ok or (kind ~= "Button" and kind ~= "Frame") then return end
+        if Over(frame) then hit = true end
     end)
     return hit
 end
 
+local function FlyoutOn()
+    return API.GetSetting(ns.name, "flyout") ~= false
+end
+
+FlyFree = function()
+    return FlyoutOn() and API.GetSetting(ns.name, "flyoutFree") == true
+end
+
+local function FlySaved()
+    local pos = Char().flyoutPos
+    if type(pos) ~= "table" then return nil end
+    local x, y = tonumber(pos.x), tonumber(pos.y)
+    if type(x) ~= "number" or type(y) ~= "number" then return nil end
+    return x, y
+end
+
+local function FlyScreen()
+    local scale = ns.Plain(UIParent:GetEffectiveScale())
+    if type(scale) ~= "number" or scale <= 0 then return nil end
+    local width, height = ns.Plain(UIParent:GetWidth()), ns.Plain(UIParent:GetHeight())
+    if type(width) ~= "number" or type(height) ~= "number" then return nil end
+    return scale, width, height
+end
+
+local function ClampFly(x, y, tab)
+    local _, width, height = FlyScreen()
+    local w = ns.Plain(tab:GetWidth()) or 17
+    local h = ns.Plain(tab:GetHeight()) or 34
+    if type(width) ~= "number" or type(height) ~= "number" then return x, y end
+    if x < 0 then x = 0 end
+    if y < 0 then y = 0 end
+    if x > width - w then x = width - w end
+    if y > height - h then y = height - h end
+    return x, y
+end
+
+local function SaveFlyPos(tab)
+    local scale, ui = ns.Plain(tab:GetEffectiveScale()), ns.Plain(UIParent:GetEffectiveScale())
+    local left, bottom = ns.Plain(tab:GetLeft()), ns.Plain(tab:GetBottom())
+    if type(scale) ~= "number" or type(ui) ~= "number" or ui <= 0 then return end
+    if type(left) ~= "number" or type(bottom) ~= "number" then return end
+    local x, y = ClampFly(left * scale / ui, bottom * scale / ui, tab)
+    Char().flyoutPos = { x = x, y = y }
+end
+
+-- Docked at the guide until a drag stores a spot. That dock is also the fallback.
+PlaceFlyAnchor = function(tab)
+    if Fly.dragging then return end
+    tab:ClearAllPoints()
+    local x, y = FlyFree() and FlySaved()
+    if x then
+        x, y = ClampFly(x, y, tab)
+        tab:SetClampedToScreen(true)
+        tab:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+        return
+    end
+    tab:SetClampedToScreen(false)
+    local edge = GuideEdge()
+    tab:SetPoint("BOTTOMRIGHT", edge, "BOTTOMLEFT", -1, 0)
+end
+
+FlyOpensRight = function()
+    if not (FlyFree() and FlySaved() and Fly.tab) then return false end
+    local left = ns.Plain(Fly.tab:GetLeft())
+    local panelW = Fly.panel and ns.Plain(Fly.panel:GetWidth()) or 40
+    if type(left) ~= "number" or type(panelW) ~= "number" then return false end
+    return left - panelW - 1 < 0
+end
+
+local function StopFlyDrag()
+    if not Fly.dragging then return end
+    Fly.dragging = nil
+    if Fly.dragger then Fly.dragger:Hide() end
+    local tab = Fly.tab
+    if tab and FlyFree() then SaveFlyPos(tab) end
+    if PaintFly then PaintFly() end
+    if PlaceButtons and not InCombatLockdown() then PlaceButtons() end
+end
+
+local function StartFlyDrag()
+    if not FlyFree() or InCombatLockdown() or not Fly.tab then return end
+    local scale = FlyScreen()
+    local left, bottom = ns.Plain(Fly.tab:GetLeft()), ns.Plain(Fly.tab:GetBottom())
+    local cx, cy = GetCursorPosition()
+    if type(scale) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" then return end
+    if type(cx) ~= "number" or type(cy) ~= "number" then return end
+    Fly.dragging = true
+    Fly.dragged = true
+    Fly.dragDX = cx / scale - left
+    Fly.dragDY = cy / scale - bottom
+    GameTooltip:Hide()
+    if not Fly.dragger then
+        local dragger = CreateFrame("Frame")
+        Fly.dragger = dragger
+        dragger:SetScript("OnUpdate", function()
+            if not Fly.dragging or not Fly.tab then return end
+            if InCombatLockdown() then StopFlyDrag(); pending = true; return end
+            local ui = FlyScreen()
+            local x, y = GetCursorPosition()
+            if type(ui) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return end
+            x, y = ClampFly(x / ui - (Fly.dragDX or 0), y / ui - (Fly.dragDY or 0), Fly.tab)
+            Fly.tab:ClearAllPoints()
+            Fly.tab:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+            if PaintFly then PaintFly() end
+            if PlaceButtons then PlaceButtons() end
+        end)
+    end
+    Fly.dragger:Show()
+end
+
+ArmFlyDrag = function(tab, panel)
+    local function dragStart()
+        StartFlyDrag()
+    end
+    local function dragStop()
+        StopFlyDrag()
+    end
+    tab:SetScript("OnDragStart", dragStart)
+    tab:SetScript("OnDragStop", dragStop)
+    panel:SetScript("OnDragStart", dragStart)
+    panel:SetScript("OnDragStop", dragStop)
+end
+
 local function FlyTabOpen()
-    if not ButtonsDocked() or not FlyHasContent() then
+    if Fly.dragging then return true end
+    if not FlyoutOn() or not ButtonsDocked() or not FlyContentReady() then
         Fly.away, Fly.seen = nil, nil
         return false
     end
@@ -1048,10 +1514,11 @@ local function FlyTabOpen()
     if DUI.Fade and DUI.Fade.State then
         now, _, faded, opacity = DUI.Fade.State("Quests.tracker.polestar")
     end
+    now, faded, opacity = ns.Plain(now), ns.Plain(faded), ns.Plain(opacity)
     local floor = type(faded) == "number" and faded or 0
     local full = type(opacity) == "number" and opacity or 1
     local awake = type(now) ~= "number" or now > floor + 0.04
-    if not awake and not view:IsMouseOver() and not PointerOnFly() then
+    if not awake and not Over(view) and not PointerOnFly() then
         Fly.away = nil
         return false
     end
@@ -1068,17 +1535,20 @@ end
 local function FlyPanelOpen()
     if not FlyTabOpen() then return false end
     if InCombatLockdown() then return Fly.open == true end
+    -- Closed until the tab is clicked. Mouseover only shows the tab.
+    if Fly.folded == nil then Fly.folded = true end
     return Fly.folded ~= true
 end
 
 -- The bag button is clamped to the screen, so parking the row off screen leaves it in the corner.
 -- In the open flyout it is a fifth smaller. Closed, it stays hidden.
+-- Polestar shows it only at qol.bagsLow free slots or fewer, 2 by default.
 local BAG_FLY_SCALE = 0.8
 
 local function FitBagButton(open)
     local bag = _G.PolestarBagButton
     if not bag then return end
-    if open then
+    if open and BagWanted() then
         if not bag.flyScale then bag.flyScale = bag:GetScale() or 1 end
         bag:SetScale(bag.flyScale * BAG_FLY_SCALE)
         if bag.SetClampedToScreen then bag:SetClampedToScreen(false) end
@@ -1119,6 +1589,7 @@ local function WatchHolder(holder)
     Fly.watched = holder
     hooksecurefunc(holder, "SetPoint", function()
         if Fly.placing or not Fly.hosted or InCombatLockdown() or not PlaceButtons then return end
+        Fly.placeDirty = true
         Fly.placing = true
         pcall(PlaceButtons)
         Fly.placing = nil
@@ -1131,6 +1602,8 @@ local function WatchButtons()
     if not buttons or Fly.buttonsWatched or type(buttons.Refresh) ~= "function" or type(hooksecurefunc) ~= "function" then return end
     Fly.buttonsWatched = true
     hooksecurefunc(buttons, "Refresh", function()
+        Fly.skinDirty = true
+        Fly.placeDirty = true
         if Fly.placing or InCombatLockdown() or not PlaceButtons then return end
         pcall(PlaceButtons)
     end)
@@ -1142,6 +1615,7 @@ local function RestoreButtons()
     ns.flyButtons = nil
     Fly.folded = nil
     Fly.bagHeld = nil
+    Fly.placed, Fly.parked, Fly.placedOpen = nil, nil, nil
     local bag = _G.PolestarBagButton
     if bag then
         if bag.flyScale then
@@ -1167,7 +1641,7 @@ local function PaintShadow(key, anchor, alpha)
         host:EnableMouse(false)
         Fly[key] = host
     end
-    if Setting("box") ~= true or (alpha or 0) <= 0 or not anchor:IsShown() then
+    if Setting("box") ~= true or API.GetSetting(ns.name, "hideFlyoutBack") == true or (alpha or 0) <= 0 or not anchor:IsShown() then
         host:Hide()
         return
     end
@@ -1188,6 +1662,28 @@ local function PaintFlyShadow()
     PaintShadow("clipShadow", clip, panelAlpha)
 end
 
+local function RaiseFlyFrame(frame, strata, level)
+    if not frame or InCombatLockdown() then return end
+    if frame.SetFrameStrata then frame:SetFrameStrata(strata) end
+    if frame.SetFrameLevel then frame:SetFrameLevel(level) end
+    if not frame.GetChildren then return end
+    for _, child in ipairs({ frame:GetChildren() }) do
+        if child.SetFrameStrata then child:SetFrameStrata(strata) end
+        if child.SetFrameLevel then child:SetFrameLevel(level + 1) end
+    end
+end
+
+-- Polestar docks these buttons onto the guide's strata. The flyout panel sits higher on that strata, so the background covers them until they are raised.
+local function RaiseFlyContent()
+    local panel = Fly.panel
+    if not (panel and Fly.open) or InCombatLockdown() then return end
+    local strata = panel:GetFrameStrata()
+    local level = (panel:GetFrameLevel() or 1) + 6
+    for _, name in ipairs(BUTTONS) do RaiseFlyFrame(_G[name], strata, level) end
+    for i = 1, 8 do RaiseFlyFrame(_G["PolestarTargetRow" .. i], strata, level) end
+    RaiseFlyFrame(_G.PolestarTargetAnchor, strata, level + 1)
+end
+
 function PaintFly()
     local tab = FlyTab()
     local show = FlyTabOpen()
@@ -1200,25 +1696,25 @@ function PaintFly()
         Fly.open = false
         return
     end
-    local edge = GuideEdge()
     local strata = view:GetFrameStrata()
-    local level = view:GetFrameLevel() + 40
+    local level = view:GetFrameLevel() + 56
     tab:SetFrameStrata(strata)
     tab:SetFrameLevel(level)
-    tab:ClearAllPoints()
-    tab:SetPoint("BOTTOMRIGHT", edge, "BOTTOMLEFT", -1, 0)
+    if FlyFree() then tab:RegisterForDrag("LeftButton") else tab:RegisterForDrag() end
+    PlaceFlyAnchor(tab)
     PaintQuestBack(tab)
-    local alpha = view:GetAlpha() or 1
-    if API.GetSetting(ns.name, "buttonsHover") == true and not PointerOnGuide() then alpha = 0 end
-    tab:SetAlpha(alpha)
-    PaintTabIcon(tab:IsMouseOver())
+    tab:SetAlpha(ns.Plain(view:GetAlpha()) or 1)
+    PaintTabIcon(Over(tab))
     local open = FlyPanelOpen()
     Fly.open = open
     SlideFly(open and 1 or 0)
     local p = Fly.slide or 0
+    local opensRight = FlyOpensRight()
     -- Open, the chevron points back at the guide. Folded, it points out.
-    tab.icon:SetRotation(p > 0.5 and math.pi / 2 or -math.pi / 2)
+    local turn = opensRight and -1 or 1
+    tab.icon:SetRotation((p > 0.5 and math.pi / 2 or -math.pi / 2) * turn)
     local clip, panel = Fly.clip, Fly.panel
+    panel:EnableMouse(FlyFree())
     clip:SetFrameStrata(strata)
     clip:SetFrameLevel(math.max(1, level - 2))
     panel:SetFrameLevel(clip:GetFrameLevel())
@@ -1226,20 +1722,55 @@ function PaintFly()
     local fullW = math.max(40, panel:GetWidth() or 40)
     local fullH = math.max(32, panel:GetHeight() or 32)
     clip:ClearAllPoints()
-    clip:SetPoint("BOTTOMRIGHT", tab, "BOTTOMLEFT", -1, 0)
+    panel:ClearAllPoints()
+    if opensRight then
+        clip:SetPoint("BOTTOMLEFT", tab, "BOTTOMRIGHT", 1, 0)
+        panel:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+    else
+        clip:SetPoint("BOTTOMRIGHT", tab, "BOTTOMLEFT", -1, 0)
+        panel:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+    end
     clip:SetSize(math.max(0.01, p * fullW), fullH)
     panel:SetAlpha((view:GetAlpha() or 1) * p)
     clip:SetShown(p > 0)
     panel:Show()
     PaintFlyShadow()
+    RaiseFlyContent()
+    tab:SetFrameLevel((panel:GetFrameLevel() or 1) + 12)
+end
+
+FlyPlaceSig = function()
+    local bits = {}
+    local function add(frame)
+        if not Shown(frame) then return end
+        local left = ns.Plain(frame.GetLeft and frame:GetLeft())
+        local bottom = ns.Plain(frame.GetBottom and frame:GetBottom())
+        bits[#bits + 1] = string.format("%.0f:%.0f", left or -1, bottom or -1)
+    end
+    for _, name in ipairs(BUTTONS) do add(_G[name]) end
+    for i = 1, 8 do add(_G["PolestarTargetRow" .. i]) end
+    add(_G.PolestarTargetAnchor)
+    return table.concat(bits, "|")
 end
 
 -- Polestar places its action buttons on the guide frame. Docked, they live in the flyout.
 function PlaceButtons()
-    if not ButtonsDocked() or not FlyHasContent() then
+    if not FlyoutOn() or not ButtonsDocked() or not FlyContentReady() then
         RestoreButtons()
         return
     end
+    if not Fly.placeDirty and Fly.placed and not Fly.slideT and not Fly.dragging then
+        local panel = Fly.panel
+        local left = panel and ns.Plain(panel.GetLeft and panel:GetLeft())
+        local bottom = panel and ns.Plain(panel.GetBottom and panel:GetBottom())
+        local open = Fly.open and (Fly.slide or 0) >= 1
+        if open and left == Fly.placedLeft and bottom == Fly.placedBottom and Fly.placedOpen and Fly.placedBag == BagWanted() and Fly.placedSig == FlyPlaceSig() then
+            RaiseFlyContent()
+            return
+        end
+        if not open and Fly.parked then return end
+    end
+    Fly.placeDirty = nil
     if InCombatLockdown() then pending = true; return end
     WatchButtons()
     local bagOpen = Fly.open and (Fly.slide or 0) >= 1
@@ -1260,46 +1791,434 @@ function PlaceButtons()
         FitBagButton(false)
         Fly.placing = nil
     end
-    local tabReady = Fly.tab and Fly.tab:IsShown() and Fly.tab:GetLeft()
+    local tabLeft = Fly.tab and Shown(Fly.tab) and ns.Plain(Fly.tab:GetLeft())
     local panel = Fly.panel
-    if not bagOpen or not tabReady or not (panel and panel:GetLeft()) then
+    local panelLeft = panel and ns.Plain(panel.GetLeft and panel:GetLeft())
+    local panelBottom = panel and ns.Plain(panel.GetBottom and panel:GetBottom())
+    if not bagOpen or type(tabLeft) ~= "number" or type(panelLeft) ~= "number" or type(panelBottom) ~= "number" then
         park()
+        Fly.parked, Fly.placed, Fly.placedOpen = true, true, false
         return
     end
+    Fly.parked = nil
     holder:ClearAllPoints()
-    local panelScale = panel:GetEffectiveScale() or holderScale
+    local panelScale = ns.Plain(panel:GetEffectiveScale()) or holderScale
     local pad = 4
-    holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", panel:GetLeft() * panelScale / holderScale, panel:GetBottom() * panelScale / holderScale)
+    holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", panelLeft * panelScale / holderScale, panelBottom * panelScale / holderScale)
+    PackFlyButtons(holder)
     local left, bottom, right, top = FlyBounds()
-    if not left then park(); return end
+    if not left then park(); Fly.placed, Fly.parked = nil, nil; return end
     local _, _, _, x, y = holder:GetPoint(1)
-    local wantL = panel:GetLeft() * panelScale + pad * panelScale
-    local wantB = panel:GetBottom() * panelScale + pad * panelScale
+    x, y = ns.Plain(x), ns.Plain(y)
+    local wantL = panelLeft * panelScale + pad * panelScale
+    local wantB = panelBottom * panelScale + pad * panelScale
     holder:ClearAllPoints()
     holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (x or 0) + (wantL - left) / holderScale, (y or 0) + (wantB - bottom) / holderScale)
     left, bottom, right, top = FlyBounds()
-    if not left then park(); return end
-    local width = math.max(40, (right - left) / panelScale + pad * 2)
-    local height = math.max(32, (top - bottom) / panelScale + pad * 2)
+    if not left then park(); Fly.placed, Fly.parked = nil, nil; return end
+    local width = math.max(28, (right - left) / panelScale + pad * 2)
+    local height = math.max(28, (top - bottom) / panelScale + pad * 2)
     local bag = _G.PolestarBagButton
-    if bag and bag:IsShown() then
-        local bagScale = bag:GetEffectiveScale() or panelScale
-        width = math.max(width, ((bag:GetWidth() or 0) * bagScale) / panelScale + pad * 2 + 22)
-        height = math.max(height, ((bag:GetHeight() or 0) * bagScale) / panelScale + pad * 2)
+    if bag and Shown(bag) then
+        local bagScale = ns.Plain(bag:GetEffectiveScale()) or panelScale
+        width = math.max(width, ((ns.Plain(bag:GetWidth()) or 0) * bagScale) / panelScale + pad * 2 + 22)
+        height = math.max(height, ((ns.Plain(bag:GetHeight()) or 0) * bagScale) / panelScale + pad * 2)
     end
     panel:SetSize(width, height)
+    if Fly.clip then Fly.clip:SetSize(math.max(0.01, (Fly.slide or 0) * width), height) end
+    panelLeft = ns.Plain(panel:GetLeft()) or panelLeft
+    panelBottom = ns.Plain(panel:GetBottom()) or panelBottom
     left, bottom = FlyBounds()
     if left then
         _, _, _, x, y = holder:GetPoint(1)
-        wantL = panel:GetLeft() * panelScale + pad * panelScale
-        wantB = panel:GetBottom() * panelScale + pad * panelScale
+        x, y = ns.Plain(x), ns.Plain(y)
+        wantL = panelLeft * panelScale + pad * panelScale
+        wantB = panelBottom * panelScale + pad * panelScale
         holder:ClearAllPoints()
         holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (x or 0) + (wantL - left) / holderScale, (y or 0) + (wantB - bottom) / holderScale)
     end
     FitBagButton(true)
     PlaceBagCorner(panel, panelScale)
+    Fly.placed = true
+    Fly.placedOpen = true
+    Fly.placedBag = BagWanted()
+    Fly.placedLeft = ns.Plain(panel:GetLeft())
+    Fly.placedBottom = ns.Plain(panel:GetBottom())
+    Fly.placedSig = FlyPlaceSig()
     Fly.placing = nil
     PaintFlyShadow()
+    RaiseFlyContent()
+end
+
+-- Polestar's heads-up card sits on the guide. Docked, that guide is on the right, so the
+-- card lands there. Center keeps it as its own window in the middle, in the tracker's look.
+-- Polestar's setting leaves Where it shows to Polestar.
+local noticeHold = false
+local noticePlacing = false
+local noticeHooked = false
+local noticeReserved = false
+
+local function NoticeCard()
+    local card = _G.PolestarClassToast
+    if card and card.SetPoint then return card end
+end
+
+local function NoticeCentered()
+    return adapter and adapter.docked and API.GetSetting(ns.name, "noticePlace") ~= "polestar"
+end
+
+local function NoticeFree()
+    return NoticeCentered() and API.GetSetting(ns.name, "noticeFree") == true
+end
+
+local function NoticeScale()
+    local n = tonumber(API.GetSetting(ns.name, "noticeScale")) or 1
+    if n < 0.5 then n = 0.5 end
+    if n > 2 then n = 2 end
+    return n
+end
+
+local function NoticeSaved()
+    local pos = Char().noticePos
+    if type(pos) ~= "table" then return nil end
+    local x, y = tonumber(pos.x), tonumber(pos.y)
+    if type(x) ~= "number" or type(y) ~= "number" then return nil end
+    return x, y
+end
+
+local function ApplyNoticeScale(card)
+    local want = NoticeScale()
+    local now = ns.Plain(card:GetScale()) or 1
+    if card.dpNoticeScale and math.abs(now - card.dpNoticeScale) < 0.001 then
+        card.dpNoticeBase = now / card.dpNoticeScale
+    else
+        card.dpNoticeBase = now
+    end
+    local base = card.dpNoticeBase or 1
+    if base <= 0 then base = 1 end
+    card:SetScale(base * want)
+    card.dpNoticeScale = base * want
+end
+
+local function RestoreNoticeScale(card)
+    if not card then return end
+    if type(card.dpNoticeBase) == "number" and card.dpNoticeBase > 0 then card:SetScale(card.dpNoticeBase) end
+    card.dpNoticeBase, card.dpNoticeScale = nil, nil
+end
+
+local function ClampNotice(card, x, y)
+    local ui = ns.Plain(UIParent:GetEffectiveScale())
+    local cs = ns.Plain(card:GetEffectiveScale())
+    local w, h = ns.Plain(card:GetWidth()), ns.Plain(card:GetHeight())
+    local sw, sh = ns.Plain(UIParent:GetWidth()), ns.Plain(UIParent:GetHeight())
+    if type(ui) ~= "number" or ui <= 0 or type(cs) ~= "number" then return x, y end
+    if type(w) ~= "number" or type(h) ~= "number" or type(sw) ~= "number" or type(sh) ~= "number" then return x, y end
+    w, h = w * cs / ui, h * cs / ui
+    local maxX = math.max(0, (sw - w) / 2)
+    local maxY = math.max(0, (sh - h) / 2)
+    if x < -maxX then x = -maxX end
+    if x > maxX then x = maxX end
+    if y < -maxY then y = -maxY end
+    if y > maxY then y = maxY end
+    return x, y
+end
+
+local function SaveNoticePos(card)
+    local ui = ns.Plain(UIParent:GetEffectiveScale())
+    local cs = ns.Plain(card:GetEffectiveScale())
+    local cx, cy = card:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    cx, cy, ux, uy = ns.Plain(cx), ns.Plain(cy), ns.Plain(ux), ns.Plain(uy)
+    if type(ui) ~= "number" or ui <= 0 or type(cs) ~= "number" then return end
+    if type(cx) ~= "number" or type(cy) ~= "number" or type(ux) ~= "number" or type(uy) ~= "number" then return end
+    local x, y = ClampNotice(card, cx * cs / ui - ux, cy * cs / ui - uy)
+    Char().noticePos = { x = x, y = y }
+end
+
+local function HidePolestarGround(card, hide)
+    local skin = card.psSkin
+    if type(skin) == "table" and skin.bg and skin.bg.SetShown then skin.bg:SetShown(not hide) end
+    local border = card.psBorder
+    if type(border) == "table" then
+        for i = 1, 4 do
+            if border[i] and border[i].SetShown then border[i]:SetShown(not hide) end
+        end
+    end
+    if card.psShadow and card.psShadow.SetShown then card.psShadow:SetShown(not hide) end
+end
+
+local function SkinNoticeButtons(card, on)
+    for _, key in ipairs({ "Close", "Later", "Act", "More", "Off", "Extra" }) do
+        local btn = card[key]
+        if btn then
+            if on then pcall(API.Skin, btn, { borderPx = 2, noBevel = true }) end
+            if btn.GetChildren then
+                for _, child in ipairs({ btn:GetChildren() }) do
+                    if child.bg then child:SetShown(on) end
+                end
+            end
+        end
+    end
+end
+
+local function SkinNotice(card, on)
+    if not card then return end
+    local sig = on and ((ns.TextSig and ns.TextSig() or "") .. (NoticeCentered() and "c" or "p") .. (Setting("box") == true and "b" or "")) or "off"
+    if card.dpSkin == sig then return end
+    card.dpSkin = sig
+    local boxed = on and (NoticeCentered() or Setting("box") == true)
+    HidePolestarGround(card, on)
+    if boxed then
+        pcall(API.Skin, card, { look = "Quests", panel = true })
+    end
+    if card.GetChildren then
+        for _, child in ipairs({ card:GetChildren() }) do
+            if child.bg then child:SetShown(boxed) end
+        end
+    end
+    SkinNoticeButtons(card, on)
+    if on and ns.TextLook then
+        local file, body, title, flags, shadow = ns.TextLook()
+        local function paint(fs, size)
+            if not (fs and fs.SetFont and file and size) then return end
+            fs:SetFont(file, size, flags or "")
+            if fs.SetShadowOffset then fs:SetShadowOffset(shadow or 0, -(shadow or 0)) end
+        end
+        paint(card.Title, title)
+        paint(card.Head, body)
+        paint(card.Giver, body)
+        paint(card.Route, body)
+        paint(card.SpellMore, body)
+    end
+    if not on then
+        local theme = _G.Polestar and _G.Polestar.Theme
+        if theme and theme.Repaint then pcall(theme.Repaint, card) end
+    end
+end
+
+local function RestoreNotice()
+    noticeHold = false
+    local card = NoticeCard()
+    if not card then return end
+    RestoreNoticeScale(card)
+    SkinNotice(card, false)
+    local toast = _G.Polestar and _G.Polestar.UI and _G.Polestar.UI.ClassToast
+    if toast and toast.current and type(toast.Place) == "function" then pcall(toast.Place, false) end
+end
+
+local function StopNoticeDrag()
+    if not Fly.noticeDrag then return end
+    Fly.noticeDrag = nil
+    if Fly.noticeDragger then Fly.noticeDragger:Hide() end
+    local card = NoticeCard()
+    if card and NoticeFree() then SaveNoticePos(card) end
+    if PlaceNotice then PlaceNotice() end
+end
+
+local function StartNoticeDrag()
+    local card = NoticeCard()
+    if not (NoticeFree() and card and card:IsShown()) then return end
+    local ui = ns.Plain(UIParent:GetEffectiveScale())
+    local cs = ns.Plain(card:GetEffectiveScale())
+    local cx, cy = card:GetCenter()
+    cx, cy = ns.Plain(cx), ns.Plain(cy)
+    local mx, my = GetCursorPosition()
+    if type(ui) ~= "number" or ui <= 0 or type(cs) ~= "number" then return end
+    if type(cx) ~= "number" or type(cy) ~= "number" or type(mx) ~= "number" or type(my) ~= "number" then return end
+    Fly.noticeDrag = true
+    Fly.noticeDX = mx / ui - cx * cs / ui
+    Fly.noticeDY = my / ui - cy * cs / ui
+    if not Fly.noticeDragger then
+        local dragger = CreateFrame("Frame")
+        Fly.noticeDragger = dragger
+        dragger:SetScript("OnUpdate", function()
+            local held = NoticeCard()
+            if not Fly.noticeDrag or not held then return end
+            local scale = ns.Plain(UIParent:GetEffectiveScale())
+            local x, y = GetCursorPosition()
+            local ux, uy = UIParent:GetCenter()
+            ux, uy = ns.Plain(ux), ns.Plain(uy)
+            if type(scale) ~= "number" or scale <= 0 or type(x) ~= "number" or type(y) ~= "number" then return end
+            if type(ux) ~= "number" or type(uy) ~= "number" then return end
+            x = x / scale - (Fly.noticeDX or 0) - ux
+            y = y / scale - (Fly.noticeDY or 0) - uy
+            x, y = ClampNotice(held, x, y)
+            noticePlacing = true
+            held:ClearAllPoints()
+            held:SetPoint("CENTER", UIParent, "CENTER", x, y)
+            noticePlacing = false
+        end)
+    end
+    Fly.noticeDragger:Show()
+end
+
+local function ArmNoticeDrag(card)
+    if not card or card.dpNoticeDrag then return end
+    card.dpNoticeDrag = true
+    card.dpDragStart = card:GetScript("OnDragStart")
+    card.dpDragStop = card:GetScript("OnDragStop")
+    card:SetMovable(true)
+    card:RegisterForDrag("LeftButton")
+    card:SetScript("OnDragStart", function(...)
+        if NoticeFree() then StartNoticeDrag(); return end
+        if card.dpDragStart then card.dpDragStart(...) end
+    end)
+    card:SetScript("OnDragStop", function(...)
+        if Fly.noticeDrag or NoticeFree() then StopNoticeDrag(); return end
+        if card.dpDragStop then card.dpDragStop(...) end
+    end)
+end
+
+PlaceNotice = function()
+    if noticePlacing or Fly.noticeDrag then return end
+    local card = NoticeCard()
+    if not (adapter and adapter.docked) then
+        if noticeHold then RestoreNotice() end
+        return
+    end
+    if not card then return end
+    SkinNotice(card, true)
+    ArmNoticeDrag(card)
+    if not NoticeCentered() or not card:IsShown() then
+        if noticeHold then RestoreNoticeScale(card) end
+        noticeHold = false
+        return
+    end
+    noticeHold = true
+    noticePlacing = true
+    ApplyNoticeScale(card)
+    card:SetClampedToScreen(true)
+    card:SetFrameStrata("HIGH")
+    card:ClearAllPoints()
+    local x, y = 0, 0
+    if NoticeFree() then
+        local sx, sy = NoticeSaved()
+        if sx then x, y = sx, sy end
+    end
+    x, y = ClampNotice(card, x, y)
+    card:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    noticePlacing = false
+end
+
+function ns.ResetNotice()
+    Char().noticePos = nil
+    if PlaceNotice then PlaceNotice() end
+end
+
+local function WatchNotice()
+    local toast = _G.Polestar and _G.Polestar.UI and _G.Polestar.UI.ClassToast
+    if toast and not noticeReserved and type(toast.Reserved) == "function" then
+        noticeReserved = true
+        local reserved = toast.Reserved
+        toast.Reserved = function(...)
+            if NoticeCentered() then return 0 end
+            return reserved(...)
+        end
+    end
+    local card = NoticeCard()
+    if not card or noticeHooked or type(hooksecurefunc) ~= "function" then return end
+    noticeHooked = true
+    if toast and type(toast.Place) == "function" then
+        hooksecurefunc(toast, "Place", function()
+            PlaceNotice()
+        end)
+    end
+    hooksecurefunc(card, "SetPoint", function()
+        if noticeHold and not noticePlacing then PlaceNotice() end
+    end)
+    local theme = _G.Polestar and _G.Polestar.Theme
+    if theme and type(theme.Repaint) == "function" then
+        hooksecurefunc(theme, "Repaint", function(frame)
+            if frame == card and adapter and adapter.docked then
+                card.dpSkin = nil
+                SkinNotice(card, true)
+            end
+        end)
+    end
+end
+
+-- Daylight SPF places its own journey and reads Gap between boxes. With that addon off,
+-- Shortest Path Forever's column sits under Blizzard's hidden tracker, so the gap stays
+-- where that tracker ends. Put the column under the visible stack and use the same gap.
+local journeyPlacing = false
+local journeyHooked = false
+
+local function ScreenBottom(frame)
+    if not (frame and frame.IsShown and frame:IsShown() and frame.GetBottom and frame:GetBottom()) then return end
+    return frame:GetBottom() * (frame:GetEffectiveScale() or 1)
+end
+
+local function ScreenLeft(frame)
+    if not (frame and frame.GetLeft and frame:GetLeft()) then return end
+    return frame:GetLeft() * (frame:GetEffectiveScale() or 1)
+end
+
+local function StackEdge(tracker)
+    local edge, bottom
+    if tracker and ns.ShowQuests and ns.ShowQuests() then
+        edge = tracker.box and tracker.box:IsShown() and tracker.box or tracker.view
+        bottom = ScreenBottom(edge)
+    end
+    if view and view:IsShown() then
+        local guide = box and box:IsShown() and box or view
+        local guideBottom = ScreenBottom(guide)
+        if guideBottom and (not bottom or guideBottom < bottom) then
+            edge, bottom = guide, guideBottom
+        end
+    end
+    return edge
+end
+
+PlaceSpfJourney = function(tracker)
+    if journeyPlacing or Stack() then return end
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("DaylightSPF") then return end
+    local host = _G.ForeverTrackerCompanion
+    local section = _G.ShortestPathForeverObjectiveTracker
+    if not (host and host.IsShown and host:IsShown() and section and section.IsShown and section:IsShown()) then return end
+    if not journeyHooked and type(hooksecurefunc) == "function" then
+        journeyHooked = true
+        hooksecurefunc(host, "SetPoint", function()
+            if journeyPlacing or refreshing then return end
+            local _, quests = Quests()
+            PlaceSpfJourney(quests)
+        end)
+    end
+    if InCombatLockdown() then pending = true; return end
+    local edge = StackEdge(tracker)
+    local align = edge
+    if tracker and ns.ShowQuests and ns.ShowQuests() then
+        align = tracker.box and tracker.box:IsShown() and tracker.box or tracker.view or edge
+    end
+    if not (edge and align and align.GetBottom and align:GetBottom() and align:GetLeft()) then return end
+    local hostScale = host:GetEffectiveScale() or 1
+    local alignScale = align:GetEffectiveScale() or 1
+    if hostScale <= 0 then return end
+    local gap = ns.BoxGap and ns.BoxGap() or 0
+    local edgeBottom = ScreenBottom(edge) or ScreenBottom(align)
+    local alignBottom = ScreenBottom(align)
+    local extra = 0
+    if edgeBottom and alignBottom and edgeBottom < alignBottom then
+        extra = (alignBottom - edgeBottom) / hostScale
+    end
+    local y = -gap * alignScale / hostScale - extra
+    local face = section:GetLeft() and section or host
+    local point, rel, relPoint, _, oldY = host:GetPoint(1)
+    local alignLeft, faceLeft = ScreenLeft(align), ScreenLeft(face)
+    if point == "TOPLEFT" and rel == align and relPoint == "BOTTOMLEFT" and math.abs((oldY or 0) - y) < 0.1 and alignLeft and faceLeft and math.abs(alignLeft - faceLeft) < 0.5 then
+        return
+    end
+    journeyPlacing = true
+    host:ClearAllPoints()
+    host:SetPoint("TOPLEFT", align, "BOTTOMLEFT", 0, y)
+    alignLeft, faceLeft = ScreenLeft(align), ScreenLeft(face)
+    if alignLeft and faceLeft then
+        local dx = (alignLeft - faceLeft) / hostScale
+        if math.abs(dx) > 0.05 then
+            host:ClearAllPoints()
+            host:SetPoint("TOPLEFT", align, "BOTTOMLEFT", dx, y)
+        end
+    end
+    journeyPlacing = false
 end
 
 local function ItemsHeld(parts)
@@ -1419,6 +2338,7 @@ local function Release(parts, tracker, animate)
     SkinButtons()
     PaintFly()
     PlaceButtons()
+    RestoreNotice()
     if parts and tracker then Report(parts, tracker, 0, animate) end
 end
 
@@ -1430,7 +2350,15 @@ local function Collapse(parts, tracker, animate)
     SkinButtons()
     PaintFly()
     PlaceButtons()
+    RestoreNotice()
     if parts and tracker then Report(parts, tracker, 0, animate) end
+end
+
+function ns.ResetFlyout()
+    Char().flyoutPos = nil
+    if PaintFly then PaintFly() end
+    if PlaceButtons and not InCombatLockdown() then PlaceButtons() end
+    if InCombatLockdown() then pending = true end
 end
 
 function ns.Refresh(animate)
@@ -1469,7 +2397,7 @@ function ns.Refresh(animate)
         local bar = ProgressBar()
         local accent = (ns.MatchAccent and ns.MatchAccent()) and "1" or "0"
         local gap = ns.BoxGap and ns.BoxGap() or 0
-        ns.flyButtons = (ButtonsDocked() and FlyHasContent()) or nil
+        ns.flyButtons = (FlyoutOn() and ButtonsDocked() and FlyContentReady()) or nil
         local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s|%s|%.0f|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar, accent, gap, Below() and "b" or "a", ns.flyButtons and "f" or "0")
         body:SetShown(open and adapter ~= nil and adapter.docked)
         if adapter and adapter.holding then body:Hide() end
@@ -1508,7 +2436,10 @@ function ns.Refresh(animate)
         SkinButtons()
         PaintFly()
         PlaceButtons()
+        WatchNotice()
+        PlaceNotice()
         Report(parts, tracker, headerH + (open and bodyH or 0), animate)
+        PlaceSpfJourney(tracker)
         ApplyQuestList(parts, tracker)
     end)
     refreshing = false
@@ -1561,4 +2492,12 @@ regen:SetScript("OnEvent", function()
     if not pending then return end
     pending = false
     ns.Refresh(true)
+end)
+
+local itemWatch = CreateFrame("Frame")
+itemWatch:RegisterEvent("BAG_UPDATE_DELAYED")
+itemWatch:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+itemWatch:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" then bagDirty = true end
+    PaintMissingQuestItems()
 end)

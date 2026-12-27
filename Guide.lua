@@ -578,10 +578,18 @@ function ns.Attach(holder)
         if not ar or not ns.API.Accent then return end
         local r, g, b = ns.API.Accent()
         if Near(ar, r) and Near(ag, g) and Near(ab, b) then return end
+        if adapter.accented and not adapter.accentDirty
+            and Near(ar, adapter.accentFromR) and Near(ag, adapter.accentFromG) and Near(ab, adapter.accentFromB)
+            and Near(r, adapter.accentToR) and Near(g, adapter.accentToG) and Near(b, adapter.accentToB) then
+            return
+        end
         accenting = true
         WalkAccent(frame, ar, ag, ab, r, g, b)
         accenting = false
         adapter.accented = true
+        adapter.accentDirty = nil
+        adapter.accentFromR, adapter.accentFromG, adapter.accentFromB = ar, ag, ab
+        adapter.accentToR, adapter.accentToG, adapter.accentToB = r, g, b
     end
     adapter.PaintAccent = PaintAccent
     if p.Theme and type(p.Theme.Repaint) == "function" and not adapter.accentHooked then
@@ -589,7 +597,10 @@ function ns.Attach(holder)
         local paint = p.Theme.Repaint
         function p.Theme.Repaint(f, ...)
             local out = paint(f, ...)
-            if adapter.docked and not accenting then PaintAccent() end
+            if adapter.docked and not accenting then
+                adapter.accentDirty = true
+                PaintAccent()
+            end
             return out
         end
     end
@@ -904,9 +915,25 @@ function ns.Attach(holder)
         local buttons = p.QoL and p.QoL.Buttons
         if not (buttons and type(buttons.DockHeight) == "function") or adapter.dockHeight then return end
         adapter.dockHeight = buttons.DockHeight
-        function buttons.DockHeight(...)
+        function buttons.DockHeight(frame, ...)
             if adapter.docked and ns.flyButtons then return 0 end
-            return adapter.dockHeight(...)
+            local height = adapter.dockHeight(frame, ...)
+            if not (adapter.docked and frame and frame.GetEffectiveScale) then return height end
+            local row, scaleOf = 0, nil
+            for _, name in ipairs({ "PolestarTargetButton", "PolestarTargetAnchor", "PolestarRareButton", "PolestarQuestItemButton", "PolestarHearthButton", "PolestarBagButton" }) do
+                local btn = _G[name]
+                if btn and btn.IsShown and btn:IsShown() and btn.GetHeight and btn.GetEffectiveScale then
+                    local h = (ns.Plain(btn:GetHeight()) or 0) * (ns.Plain(btn:GetEffectiveScale()) or 1)
+                    if h > row then
+                        row, scaleOf = h, ns.Plain(btn:GetEffectiveScale()) or 1
+                    end
+                end
+            end
+            local scale = ns.Plain(frame:GetEffectiveScale())
+            if row < 1 or type(scale) ~= "number" or scale <= 0 then return height end
+            local want = (row + 16 * (scaleOf or 1)) / scale
+            if type(height) ~= "number" or height > want + 1 then return want end
+            return height
         end
     end
     HoldButtonDock()
