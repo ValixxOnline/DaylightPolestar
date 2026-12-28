@@ -2,6 +2,15 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.12
+
+### Feature
+- Help in the Target flyout settings opens a card with the Daylight Polestar header. It says which switches belong together when the flyout is on, and when it is off.
+
+### Fix
+- With Polestar's Dock to window off, Daylight Polestar no longer parks targeting and the action buttons when target flyout is on. The flyout tab stays hidden and those buttons keep Polestar's saved positions when the quest tracker opens.
+- Target rows keep Polestar's own look. Daylight's dark button box stays off those rows so the names sit on the row without a second frame.
+
 ## 1.1.11
 
 ### Feature

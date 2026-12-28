@@ -32,7 +32,7 @@ WoW: Forever, interface `16001`.
 | --- | --- |
 | Show the guide on the quest tracker | Docks the guide. Click the header to fold it. If Polestar's guide window is missing, the settings say so and the guide stays in Polestar's own window. |
 | Guide position | Above puts the guide over the journey and the quest list. Below puts it under the quest list and leaves the list in place. |
-| Target flyout | The fold tab holds targeting, quest items and the other action buttons. Off leaves those buttons where Polestar places them. |
+| Target flyout | The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off leaves those buttons where Polestar places them. Help opens the card that names both paths. |
 | Target flyout on mouseover | The fold tab stays hidden until the mouse is over the tracker. |
 | Hide background | The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on. |
 | Move the target flyout | Drag the fold tab to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide. |
