@@ -16,6 +16,7 @@ local view, header, body, box, adapter
 local ButtonsDocked, PlaceButtons, PaintFly, PlaceSpfJourney, PlaceNotice
 local TabRailOpen, GuideEdge, OverFlyCorner
 local FlyFree, PlaceFlyAnchor, FlyOpensRight, ArmFlyDrag, FlyPlaceSig, FlyoutHostsButtons
+local StartFlyDrag, StopFlyDrag, WatchFlyMove
 local Fly = {}
 local refreshing = false
 local pending = false
@@ -518,6 +519,7 @@ local function Build()
         if not mouse and Fly.tab and Fly.tab:IsShown() and Fly.tab:IsMouseOver() then mouse = true end
         if not mouse and Fly.panel and Fly.panel:IsShown() and Fly.panel:IsMouseOver() then mouse = true end
         local moved = Fly.placedOpen and Fly.placedSig and FlyPlaceSig and Fly.placedSig ~= FlyPlaceSig()
+        if WatchFlyMove then WatchFlyMove() end
         if Fly.slideT or Fly.dragging or moved or Fly.flyAlpha ~= alpha or Fly.flyMouse ~= mouse then
             Fly.flyAlpha, Fly.flyMouse = alpha, mouse
             local ok, err = pcall(function()
@@ -1051,6 +1053,8 @@ local function SkinButton(btn, on)
     elseif btn.Bg and btn.Bg.Show then
         btn.Bg:Show()
     end
+    local shell = DUI.Style and DUI.Style.GetShell and DUI.Style.GetShell(btn)
+    if shell and DUI.Style.HideShell then DUI.Style.HideShell(shell, not on) end
     if btn.GetChildren then
         for _, child in ipairs({ btn:GetChildren() }) do
             if child.bg then child:SetShown(on) end
@@ -1081,13 +1085,15 @@ function ButtonsDocked()
 end
 
 local function SkinButtons()
-    local docked = ButtonsDocked()
-    if buttonsSkinned == docked and not Fly.skinDirty then return end
-    buttonsSkinned = docked
+    -- Flyout off: Daylight leaves the buttons as Polestar drew them.
+    local skin = API.GetSetting(ns.name, "flyout") ~= false and ButtonsDocked()
+    if buttonsSkinned == skin and not Fly.skinDirty then return end
+    buttonsSkinned = skin
     Fly.skinDirty = nil
     for _, name in ipairs(BUTTONS) do
-        SkinButton(_G[name], docked)
+        SkinButton(_G[name], skin)
     end
+    if not skin then return end
     for i = 1, 8 do
         UnskinTargetRow(_G["PolestarTargetRow" .. i])
     end
@@ -1310,7 +1316,7 @@ local function FlyTab()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(Fly.folded and "Show targets" or "Fold targets away", 1, 1, 1)
         if FlyFree and FlyFree() then
-            GameTooltip:AddLine("Drag to move", 1, 1, 1)
+            GameTooltip:AddLine("Drag the box or this tab to move", 1, 1, 1)
             GameTooltip:AddLine("Right-click to put it back on the guide", 1, 1, 1)
         end
         GameTooltip:Show()
@@ -1429,6 +1435,7 @@ local function ClampFly(x, y, tab)
     local w = ns.Plain(tab:GetWidth()) or 17
     local h = ns.Plain(tab:GetHeight()) or 34
     if type(width) ~= "number" or type(height) ~= "number" then return x, y end
+    if type(x) ~= "number" or type(y) ~= "number" then return x, y end
     if x < 0 then x = 0 end
     if y < 0 then y = 0 end
     if x > width - w then x = width - w end
@@ -1445,16 +1452,31 @@ local function SaveFlyPos(tab)
     Char().flyoutPos = { x = x, y = y }
 end
 
+local function TabUnderGuide(tab)
+    local edge = GuideEdge()
+    if not (tab and edge and edge.GetLeft) then return false end
+    local left, right = ns.Plain(tab:GetLeft()), ns.Plain(tab:GetRight())
+    local bottom, top = ns.Plain(tab:GetBottom()), ns.Plain(tab:GetTop())
+    local el, er = ns.Plain(edge:GetLeft()), ns.Plain(edge:GetRight())
+    local eb, et = ns.Plain(edge:GetBottom()), ns.Plain(edge:GetTop())
+    if type(left) ~= "number" or type(right) ~= "number" or type(el) ~= "number" or type(er) ~= "number" then return false end
+    if type(bottom) ~= "number" or type(top) ~= "number" or type(eb) ~= "number" or type(et) ~= "number" then return false end
+    return left < er and right > el and bottom < et and top > eb
+end
+
 -- Docked at the guide until a drag stores a spot. That dock is also the fallback.
 PlaceFlyAnchor = function(tab)
     if Fly.dragging then return end
     tab:ClearAllPoints()
-    local x, y = FlyFree() and FlySaved()
-    if x then
+    local x, y
+    if FlyFree() then x, y = FlySaved() end
+    if x and y then
         x, y = ClampFly(x, y, tab)
         tab:SetClampedToScreen(true)
         tab:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
-        return
+        -- A saved spot under the tracker hides the chevron and the shadow.
+        if not TabUnderGuide(tab) then return end
+        tab:ClearAllPoints()
     end
     tab:SetClampedToScreen(false)
     local edge = GuideEdge()
@@ -1469,7 +1491,7 @@ FlyOpensRight = function()
     return left - panelW - 1 < 0
 end
 
-local function StopFlyDrag()
+StopFlyDrag = function()
     if not Fly.dragging then return end
     Fly.dragging = nil
     if Fly.dragger then Fly.dragger:Hide() end
@@ -1479,10 +1501,24 @@ local function StopFlyDrag()
     if PlaceButtons and not InCombatLockdown() then PlaceButtons() end
 end
 
-local function StartFlyDrag()
+local function FlyAnchorPos()
+    local tab = Fly.tab
+    local left = tab and ns.Plain(tab:GetLeft())
+    local bottom = tab and ns.Plain(tab:GetBottom())
+    if type(left) == "number" and type(bottom) == "number" then return left, bottom end
+    local panel = Fly.panel
+    left = panel and ns.Plain(panel:GetLeft())
+    bottom = panel and ns.Plain(panel:GetBottom())
+    if type(left) ~= "number" or type(bottom) ~= "number" then return nil end
+    local width = panel and ns.Plain(panel:GetWidth()) or 0
+    if FlyOpensRight and FlyOpensRight() then return left - 18, bottom end
+    return left + (width or 0) + 1, bottom
+end
+
+StartFlyDrag = function()
     if not FlyFree() or InCombatLockdown() or not Fly.tab then return end
     local scale = FlyScreen()
-    local left, bottom = ns.Plain(Fly.tab:GetLeft()), ns.Plain(Fly.tab:GetBottom())
+    local left, bottom = FlyAnchorPos()
     local cx, cy = GetCursorPosition()
     if type(scale) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" then return end
     if type(cx) ~= "number" or type(cy) ~= "number" then return end
@@ -1521,6 +1557,61 @@ ArmFlyDrag = function(tab, panel)
     tab:SetScript("OnDragStop", dragStop)
     panel:SetScript("OnDragStart", dragStart)
     panel:SetScript("OnDragStop", dragStop)
+end
+
+-- Buttons sit above the flyout box, so a drag on the box has to start on them.
+local function ArmFlyButtonDrag(frame)
+    if not frame or frame.dpFlyDrag or InCombatLockdown() or type(frame.HookScript) ~= "function" then return end
+    local hooked = pcall(frame.HookScript, frame, "OnDragStart", function()
+        if FlyFree and FlyFree() and FlyoutHostsButtons and FlyoutHostsButtons() then StartFlyDrag() end
+    end)
+    if not hooked then return end
+    frame.dpFlyDrag = true
+    pcall(frame.HookScript, frame, "OnDragStop", function()
+        if Fly.dragging then StopFlyDrag() end
+    end)
+end
+
+local function ArmFlyContentDrag()
+    if not (FlyFree and FlyFree()) then return end
+    for _, name in ipairs(BUTTONS) do ArmFlyButtonDrag(_G[name]) end
+    for i = 1, 8 do ArmFlyButtonDrag(_G["PolestarTargetRow" .. i]) end
+    ArmFlyButtonDrag(_G.PolestarTargetAnchor)
+end
+
+local function FlyPointerOnBox()
+    if Over(Fly.tab) or Over(Fly.panel) or Over(Fly.clip) then return true end
+    for _, name in ipairs(BUTTONS) do
+        if Over(_G[name]) then return true end
+    end
+    for i = 1, 8 do
+        if Over(_G["PolestarTargetRow" .. i]) then return true end
+    end
+    return Over(_G.PolestarTargetAnchor)
+end
+
+WatchFlyMove = function()
+    if not (FlyFree and FlyFree() and FlyoutHostsButtons and FlyoutHostsButtons()) or InCombatLockdown() then
+        if not Fly.dragging then Fly.press = nil end
+        return
+    end
+    local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+    if Fly.dragging then
+        if not down and StopFlyDrag then StopFlyDrag() end
+        return
+    end
+    if not down then
+        Fly.press = nil
+        return
+    end
+    local cx, cy = GetCursorPosition()
+    if not Fly.press then
+        if FlyPointerOnBox() then Fly.press = { x = cx, y = cy } end
+        return
+    end
+    if type(cx) == "number" and type(Fly.press.x) == "number" and math.abs(cx - Fly.press.x) + math.abs(cy - Fly.press.y) > 6 and StartFlyDrag then
+        StartFlyDrag()
+    end
 end
 
 local function FlyTabOpen()
@@ -1669,7 +1760,7 @@ local function PaintShadow(key, anchor, alpha)
         return
     end
     host:SetFrameStrata(anchor:GetFrameStrata())
-    host:SetFrameLevel(math.max(1, anchor:GetFrameLevel()))
+    host:SetFrameLevel(math.max(1, (anchor:GetFrameLevel() or 1) - 1))
     host:ClearAllPoints()
     host:SetAllPoints(anchor)
     host:SetAlpha(alpha)
@@ -1719,14 +1810,24 @@ function PaintFly()
         Fly.open = false
         return
     end
-    local strata = view:GetFrameStrata()
+    local strata = FlyFree() and "HIGH" or view:GetFrameStrata()
     local level = view:GetFrameLevel() + 56
     tab:SetFrameStrata(strata)
     tab:SetFrameLevel(level)
+    tab:Show()
     if FlyFree() then tab:RegisterForDrag("LeftButton") else tab:RegisterForDrag() end
     PlaceFlyAnchor(tab)
     PaintQuestBack(tab)
+    if FlyFree() and tab.back then
+        local style = DUI.Style
+        local color = style and style.BackColor and style.BackColor("Quests") or { 0.05, 0.05, 0.06 }
+        local alpha = style and style.BackAlpha and style.BackAlpha("Quests") or 0.85
+        if type(alpha) ~= "number" or alpha < 0.85 then alpha = 0.9 end
+        tab.back:SetColorTexture(color[1], color[2], color[3], alpha)
+        tab.back:Show()
+    end
     tab:SetAlpha(ns.Plain(view:GetAlpha()) or 1)
+    if tab.icon then tab.icon:Show() end
     PaintTabIcon(Over(tab))
     local open = FlyPanelOpen()
     Fly.open = open
@@ -1759,7 +1860,10 @@ function PaintFly()
     panel:Show()
     PaintFlyShadow()
     RaiseFlyContent()
+    if ArmFlyContentDrag then ArmFlyContentDrag() end
     tab:SetFrameLevel((panel:GetFrameLevel() or 1) + 12)
+    if tab.icon then tab.icon:Show() end
+    PaintFlyShadow()
 end
 
 FlyPlaceSig = function()
@@ -1974,7 +2078,7 @@ local function SkinNoticeButtons(card, on)
     for _, key in ipairs({ "Close", "Later", "Act", "More", "Off", "Extra" }) do
         local btn = card[key]
         if btn then
-            if on then pcall(API.Skin, btn, { borderPx = 2, noBevel = true }) end
+            if on then pcall(API.Skin, btn, { borderPx = 2, noBevel = true, shadowAlpha = 0.15 }) end
             if btn.GetChildren then
                 for _, child in ipairs({ btn:GetChildren() }) do
                     if child.bg then child:SetShown(on) end
@@ -2130,8 +2234,8 @@ end
 
 local hintCard
 
-local HINT_ON = "Turn on Dock to window in Polestar. The fold tab then holds targeting and the action buttons. Move the target flyout lets you drag that tab."
-local HINT_OFF = "Turn off Dock to window in Polestar. Targeting and the action buttons stay where Polestar places them, and you can move them."
+local HINT_ON = "Turn on Dock to window in Polestar. The fold tab then holds targeting and the action buttons. Move the target flyout lets you drag the box or that tab."
+local HINT_OFF = "Turn Target flyout off. Polestar places targeting and the action buttons, and Daylight does not move or skin them."
 
 local function PaintHintText(card)
     local file, body, title, flags, shadow = ns.TextLook()

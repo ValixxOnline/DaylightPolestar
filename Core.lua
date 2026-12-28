@@ -123,7 +123,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "flyout",
                         label = "Target flyout",
-                        desc = "The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off leaves those buttons where Polestar places them and hides the flyout.",
+                        desc = "The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off hides the flyout and leaves those buttons entirely to Polestar.",
                     },
                     {
                         type = "toggle",
@@ -143,7 +143,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "flyoutFree",
                         label = "Move the target flyout",
-                        desc = "Drag the fold tab to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide.",
+                        desc = "Drag the flyout box, or the fold tab with the chevron, to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide.",
                         hidden = function(get) return get("flyout") == false end,
                     },
                     {

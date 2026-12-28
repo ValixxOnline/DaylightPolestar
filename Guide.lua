@@ -916,24 +916,10 @@ function ns.Attach(holder)
         if not (buttons and type(buttons.DockHeight) == "function") or adapter.dockHeight then return end
         adapter.dockHeight = buttons.DockHeight
         function buttons.DockHeight(frame, ...)
+            local flyout = ns.API and ns.API.GetSetting(ns.name, "flyout") ~= false
+            if not flyout then return adapter.dockHeight(frame, ...) end
             if adapter.docked and ns.flyButtons then return 0 end
-            local height = adapter.dockHeight(frame, ...)
-            if not (adapter.docked and frame and frame.GetEffectiveScale) then return height end
-            local row, scaleOf = 0, nil
-            for _, name in ipairs({ "PolestarTargetButton", "PolestarTargetAnchor", "PolestarRareButton", "PolestarQuestItemButton", "PolestarHearthButton", "PolestarBagButton" }) do
-                local btn = _G[name]
-                if btn and btn.IsShown and btn:IsShown() and btn.GetHeight and btn.GetEffectiveScale then
-                    local h = (ns.Plain(btn:GetHeight()) or 0) * (ns.Plain(btn:GetEffectiveScale()) or 1)
-                    if h > row then
-                        row, scaleOf = h, ns.Plain(btn:GetEffectiveScale()) or 1
-                    end
-                end
-            end
-            local scale = ns.Plain(frame:GetEffectiveScale())
-            if row < 1 or type(scale) ~= "number" or scale <= 0 then return height end
-            local want = (row + 16 * (scaleOf or 1)) / scale
-            if type(height) ~= "number" or height > want + 1 then return want end
-            return height
+            return adapter.dockHeight(frame, ...)
         end
     end
     HoldButtonDock()
