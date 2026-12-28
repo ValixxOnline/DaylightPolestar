@@ -32,10 +32,10 @@ WoW: Forever, interface `16001`.
 | --- | --- |
 | Show the guide on the quest tracker | Docks the guide. Click the header to fold it. If Polestar's guide window is missing, the settings say so and the guide stays in Polestar's own window. |
 | Guide position | Above puts the guide over the journey and the quest list. Below puts it under the quest list and leaves the list in place. |
-| Target flyout | The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off leaves those buttons where Polestar places them. Help opens the card that names both paths. |
+| Target flyout | The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off hides the flyout and leaves those buttons entirely to Polestar. Help opens the card that names both paths. |
 | Target flyout on mouseover | The fold tab stays hidden until the mouse is over the tracker. |
 | Hide background | The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on. |
-| Move the target flyout | Drag the fold tab to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide. |
+| Move the target flyout | Drag the flyout box, or the fold tab with the chevron, to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide. |
 | Reset flyout position | Puts the target flyout back at the bottom left of the guide. A right-click on the fold tab does the same. |
 | Only the current step | The tracker keeps the step you are on. Earlier steps, up next, and the step notes stay in Polestar's own window. |
 | Show the quest list | Hides the quest rows, their scroll bar, item buttons and All / This zone under the guide. The guide stays. Daylight's own tracker switch is a different control: it turns the whole tracker off. |

@@ -2,6 +2,15 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.13
+
+### Feature
+- Target flyout off leaves targeting and the action buttons entirely to Polestar. Daylight does not host, park, or skin them, and the guide keeps Polestar's own button strip.
+
+### Fix
+- The level-up notice buttons use a lighter shadow.
+- Move the target flyout keeps the chevron and the shadow on the box. Dragging the box moves the target list and the action buttons.
+
 ## 1.1.12
 
 ### Feature
