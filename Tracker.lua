@@ -15,7 +15,7 @@ local FOLD = math.pi / 2
 local view, header, body, box, adapter
 local ButtonsDocked, PlaceButtons, PaintFly, PlaceSpfJourney, PlaceNotice
 local TabRailOpen, GuideEdge, OverFlyCorner
-local FlyFree, PlaceFlyAnchor, FlyOpensRight, ArmFlyDrag, FlyPlaceSig
+local FlyFree, PlaceFlyAnchor, FlyOpensRight, ArmFlyDrag, FlyPlaceSig, FlyoutHostsButtons
 local Fly = {}
 local refreshing = false
 local pending = false
@@ -522,7 +522,7 @@ local function Build()
             Fly.flyAlpha, Fly.flyMouse = alpha, mouse
             local ok, err = pcall(function()
                 if PaintFly then PaintFly() end
-                if PlaceButtons and ButtonsDocked() and not InCombatLockdown() then PlaceButtons() end
+                if PlaceButtons and FlyoutHostsButtons() and not InCombatLockdown() then PlaceButtons() end
             end)
             if not ok and not ns.heard then
                 ns.heard = true
@@ -1058,6 +1058,24 @@ local function SkinButton(btn, on)
     end
 end
 
+-- Daylight's 2px shell is a dark box around Polestar's name rows; the rows keep Polestar's own ground.
+local function UnskinTargetRow(row)
+    if not row then return end
+    if row.GetChildren then
+        for _, child in ipairs({ row:GetChildren() }) do
+            if child.bg then child:Hide() end
+        end
+    end
+    local p = _G.Polestar
+    local backing = p and type(p.Get) == "function" and p.Get("buttons.backing")
+    if not row.Bg then return end
+    if backing == "none" then
+        if row.Bg.Hide then row.Bg:Hide() end
+    elseif row.Bg.Show then
+        row.Bg:Show()
+    end
+end
+
 function ButtonsDocked()
     return adapter and adapter.docked and view and view:IsShown() and not Folded()
 end
@@ -1071,7 +1089,7 @@ local function SkinButtons()
         SkinButton(_G[name], docked)
     end
     for i = 1, 8 do
-        SkinButton(_G["PolestarTargetRow" .. i], docked)
+        UnskinTargetRow(_G["PolestarTargetRow" .. i])
     end
 end
 
@@ -1118,7 +1136,7 @@ local function FlyContentReady()
         Fly.contentAt = GetTime()
         return true
     end
-    return ButtonsDocked() and type(Fly.contentAt) == "number" and GetTime() - Fly.contentAt < 0.6
+    return FlyoutHostsButtons() and type(Fly.contentAt) == "number" and GetTime() - Fly.contentAt < 0.6
 end
 
 local function EachFlyFrame(add)
@@ -1381,6 +1399,11 @@ local function FlyoutOn()
     return API.GetSetting(ns.name, "flyout") ~= false
 end
 
+-- The flyout only hosts Polestar's buttons when they are docked to the guide window.
+FlyoutHostsButtons = function()
+    return FlyoutOn() and FlyHorizontal() and ButtonsDocked()
+end
+
 FlyFree = function()
     return FlyoutOn() and API.GetSetting(ns.name, "flyoutFree") == true
 end
@@ -1502,7 +1525,7 @@ end
 
 local function FlyTabOpen()
     if Fly.dragging then return true end
-    if not FlyoutOn() or not ButtonsDocked() or not FlyContentReady() then
+    if not FlyoutHostsButtons() or not FlyContentReady() then
         Fly.away, Fly.seen = nil, nil
         return false
     end
@@ -1753,9 +1776,9 @@ FlyPlaceSig = function()
     return table.concat(bits, "|")
 end
 
--- Polestar places its action buttons on the guide frame. Docked, they live in the flyout.
+-- Polestar places its action buttons on the guide frame. With Dock to Window on, they live in the flyout.
 function PlaceButtons()
-    if not FlyoutOn() or not ButtonsDocked() or not FlyContentReady() then
+    if not FlyoutHostsButtons() or not FlyContentReady() then
         RestoreButtons()
         return
     end
@@ -2105,6 +2128,116 @@ function ns.ResetNotice()
     if PlaceNotice then PlaceNotice() end
 end
 
+local hintCard
+
+local HINT_ON = "Turn on Dock to window in Polestar. The fold tab then holds targeting and the action buttons. Move the target flyout lets you drag that tab."
+local HINT_OFF = "Turn off Dock to window in Polestar. Targeting and the action buttons stay where Polestar places them, and you can move them."
+
+local function PaintHintText(card)
+    local file, body, title, flags, shadow = ns.TextLook()
+    if not (file and card) then return end
+    local ink = DUI.Style and DUI.Style.INK
+    local function paint(fs, size, color)
+        if not (fs and fs.SetFont) then return end
+        fs:SetFont(file, size, flags or "")
+        if fs.SetShadowOffset then fs:SetShadowOffset(shadow or 0, -(shadow or 0)) end
+        if color and fs.SetTextColor then fs:SetTextColor(color[1], color[2], color[3]) end
+    end
+    paint(card.brand, title or 13, ink and ink.TITLE)
+    paint(card.plugin, body or 11, ink and ink.LABEL)
+    paint(card.onTitle, title or 12, ink and ink.TITLE)
+    paint(card.offTitle, title or 12, ink and ink.TITLE)
+    paint(card.onBody, body or 12, ink and ink.TEXT)
+    paint(card.offBody, body or 12, ink and ink.TEXT)
+    paint(card.close.label, body or 12, ink and ink.TEXT)
+end
+
+local function PaintHintBack(card)
+    if not card.back then
+        card.back = card:CreateTexture(nil, "BACKGROUND")
+        card.back:SetAllPoints()
+    end
+    local style = DUI.Style
+    local color = style and style.BackColor and style.BackColor("Quests") or { 0.05, 0.05, 0.06 }
+    local alpha = style and style.BackAlpha and style.BackAlpha("Quests") or 0.92
+    if type(alpha) ~= "number" or alpha < 0.85 then alpha = 0.92 end
+    card.back:SetColorTexture(color[1], color[2], color[3], alpha)
+    card.back:Show()
+    pcall(API.Skin, card, { look = "Quests", panel = true, bgAlpha = alpha })
+end
+
+local function HintLine(card, size)
+    local fs = Text(card, size, "LEFT")
+    fs:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    fs:SetJustifyV("TOP")
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    return fs
+end
+
+local function HintFrame()
+    if hintCard then return hintCard end
+    local card = CreateFrame("Frame", "DaylightPolestarFlyoutHint", UIParent)
+    card:SetSize(360, 220)
+    card:SetFrameStrata("FULLSCREEN_DIALOG")
+    card:SetClampedToScreen(true)
+    card:EnableMouse(true)
+    card:Hide()
+    PaintHintBack(card)
+
+    card.brand = Text(card, 13, "LEFT")
+    card.brand:SetPoint("TOPLEFT", 12, -12)
+    card.brand:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    card.brand:SetText("Daylight Polestar")
+
+    card.plugin = Text(card, 11, "LEFT")
+    card.plugin:SetPoint("TOPLEFT", card.brand, "BOTTOMLEFT", 0, -2)
+    card.plugin:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    card.plugin:SetText("DaylightUI Plugin")
+
+    card.onTitle = HintLine(card, 12)
+    card.onTitle:SetPoint("TOPLEFT", card.plugin, "BOTTOMLEFT", 0, -12)
+    card.onTitle:SetText("Target flyout on")
+
+    card.onBody = HintLine(card, 12)
+    card.onBody:SetPoint("TOPLEFT", card.onTitle, "BOTTOMLEFT", 0, -4)
+    card.onBody:SetText(HINT_ON)
+
+    card.offTitle = HintLine(card, 12)
+    card.offTitle:SetPoint("TOPLEFT", card.onBody, "BOTTOMLEFT", 0, -10)
+    card.offTitle:SetText("Target flyout off")
+
+    card.offBody = HintLine(card, 12)
+    card.offBody:SetPoint("TOPLEFT", card.offTitle, "BOTTOMLEFT", 0, -4)
+    card.offBody:SetText(HINT_OFF)
+
+    local close = CreateFrame("Button", nil, card)
+    close:SetSize(72, 22)
+    close:SetPoint("BOTTOMRIGHT", -12, 10)
+    close:RegisterForClicks("LeftButtonUp")
+    close.label = Text(close, 12, "CENTER")
+    close.label:SetPoint("CENTER")
+    close.label:SetText("Close")
+    pcall(API.Skin, close, { borderPx = 2, noBevel = true })
+    close:SetScript("OnClick", function() card:Hide() end)
+    card.close = close
+    hintCard = card
+    return card
+end
+
+function ns.ShowFlyoutHint()
+    local card = HintFrame()
+    PaintHintText(card)
+    card.onBody:SetText(HINT_ON)
+    card.offBody:SetText(HINT_OFF)
+    local onH = card.onBody:GetStringHeight() or 36
+    local offH = card.offBody:GetStringHeight() or 36
+    card:SetHeight(math.max(200, 118 + onH + offH + 36))
+    PaintHintBack(card)
+    card:ClearAllPoints()
+    card:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    card:Show()
+end
+
 local function WatchNotice()
     local toast = _G.Polestar and _G.Polestar.UI and _G.Polestar.UI.ClassToast
     if toast and not noticeReserved and type(toast.Reserved) == "function" then
@@ -2339,6 +2472,7 @@ local function Release(parts, tracker, animate)
     PaintFly()
     PlaceButtons()
     RestoreNotice()
+    if hintCard then hintCard:Hide() end
     if parts and tracker then Report(parts, tracker, 0, animate) end
 end
 
@@ -2397,7 +2531,7 @@ function ns.Refresh(animate)
         local bar = ProgressBar()
         local accent = (ns.MatchAccent and ns.MatchAccent()) and "1" or "0"
         local gap = ns.BoxGap and ns.BoxGap() or 0
-        ns.flyButtons = (FlyoutOn() and ButtonsDocked() and FlyContentReady()) or nil
+        ns.flyButtons = (FlyoutHostsButtons() and FlyContentReady()) or nil
         local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s|%s|%.0f|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar, accent, gap, Below() and "b" or "a", ns.flyButtons and "f" or "0")
         body:SetShown(open and adapter ~= nil and adapter.docked)
         if adapter and adapter.holding then body:Hide() end

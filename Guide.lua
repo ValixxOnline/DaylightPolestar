@@ -961,7 +961,7 @@ function ns.Attach(holder)
 
     if p.On then
         p.On("SETTING_CHANGED", function(path)
-            if path == "ui.shown" or path == "ui.width" or path == "ui.scale" or path == "ui.compact" or path == "ui.minimal" then
+            if path == "qol.buttonDock" or path == "ui.shown" or path == "ui.width" or path == "ui.scale" or path == "ui.compact" or path == "ui.minimal" then
                 if ns.Refresh then ns.Refresh(true) end
             end
         end)
