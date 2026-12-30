@@ -830,7 +830,8 @@ function HangRail()
     local edge = view
     local _, tracker = Quests()
     local panel = tracker and tracker.box
-    if panel and panel.IsShown and panel:IsShown() then
+    -- Below the quest list the quest panel sits above the guide, so its top is not the guide's edge.
+    if not Below() and panel and panel.IsShown and panel:IsShown() then
         local top, ours = panel:GetTop(), view:GetTop()
         if top and ours and top + 2 >= ours then edge = panel end
     end
@@ -1251,7 +1252,7 @@ function GuideEdge()
     local edge = view
     local _, tracker = Quests()
     local panel = tracker and tracker.box
-    if Shown(panel) then
+    if not Below() and Shown(panel) then
         local top, ours = ns.Plain(panel:GetTop()), ns.Plain(view and view:GetTop())
         if type(top) == "number" and type(ours) == "number" and top + 2 >= ours then edge = panel end
     end

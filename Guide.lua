@@ -352,6 +352,24 @@ function ns.Attach(holder)
         return gap
     end
 
+    -- Below the quest list the strip can collapse. Shift by the live gap down to the navigator, so that bar and the footer stay inside the body.
+    local function HiddenChrome()
+        local parts = Parts()
+        local nav = parts and parts.nav
+        local edge = nav
+        if not (nav and nav.IsShown and nav:IsShown()) then edge = parts and parts.view end
+        if not (edge and edge.GetTop and frame.GetTop) then return nil end
+        local et, ft = ns.Plain(edge:GetTop()), ns.Plain(frame:GetTop())
+        if type(et) ~= "number" or type(ft) ~= "number" then return nil end
+        local fs = ns.Plain(frame:GetEffectiveScale()) or 1
+        local es = ns.Plain(edge:GetEffectiveScale()) or fs
+        if fs < 0.05 then return nil end
+        local chrome = (ft * fs - et * es) / fs
+        local frameH = ns.Plain(frame:GetHeight()) or 0
+        if chrome ~= chrome or chrome < 0 or chrome > frameH then return nil end
+        return chrome
+    end
+
     -- Polestar keeps the pace line to two lines and then sizes the row for one extra line.
     -- In the narrow tracker it needs more, and the next XP tick sizes it back, so the row jumps.
     local function OpenFooter()
@@ -806,11 +824,16 @@ function ns.Attach(holder)
         self:DrawCurrent()
         self:Place()
         gf.Layout()
-        local gap = ContentGap()
-        if gap and gap > 1 then
-            self.chromeH = math.max(0, gap - NavHeight())
+        if ns.BelowQuests and ns.BelowQuests() then
+            local chrome = HiddenChrome()
+            self.chromeH = chrome or 0
         else
-            NoteChrome()
+            local gap = ContentGap()
+            if gap and gap > 1 then
+                self.chromeH = math.max(0, gap - NavHeight())
+            else
+                NoteChrome()
+            end
         end
         self:Place()
         self.seenH = nil
