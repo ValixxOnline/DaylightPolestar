@@ -2,6 +2,12 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.14
+
+### Fix
+- Below the quest list, the bar under the guide title and the footer stay inside the guide.
+- Below the quest list, the tab column and the target flyout chevron stay on the guide.
+
 ## 1.1.13
 
 ### Feature
