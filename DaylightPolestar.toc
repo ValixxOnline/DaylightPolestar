@@ -2,6 +2,8 @@
 ## Title: |cff1e90ffD|r|cff4a7ff2a|r|cff766ee0y|r|cffa25ec7l|r|cffc9559fi|r|cffe65a72g|r|cfff67a44h|r|cffff9a1ft|r Polestar (DaylightUI Plugin)
 ## Notes: Puts Polestar's guide on the quest tracker, above the journey and the quest list or below the quest list, and skins it accordingly.
 ## Notes-deDE: Setzt Polestars Guide auf den Quest-Tracker, über der Reise und der Questliste oder unter der Questliste.
+## Notes-zhCN: 将 Polestar 的指引停靠在任务追踪器上，位于行程和任务列表上方或任务列表下方，并匹配其外观。
+## Notes-zhTW: 將 Polestar 的指引停靠在任務追蹤器上，位於行程和任務清單上方或任務清單下方，並符合其外觀。
 ## Author: Valixx
 ## Version: 1.1.14
 ## Dependencies: DaylightUI, Polestar
@@ -14,6 +16,7 @@
 ## X-Valixx-Hub: 1
 
 Hub.lua
+Locales.lua
 Core.lua
 Guide.lua
 Tracker.lua

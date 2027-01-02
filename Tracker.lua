@@ -321,9 +321,9 @@ end
 
 local ICON = "Interface\\AddOns\\Polestar\\Media\\UI\\"
 local HEADER_ACTIONS = {
-    { key = "skip", file = "skip", tip = "Skip this step" },
-    { key = "guide", file = "guides", tip = "Choose guide" },
-    { key = "menu", file = "menu", tip = "Menu" },
+    { key = "skip", file = "skip", tip = ns.L["Skip this step"] },
+    { key = "guide", file = "guides", tip = ns.L["Choose guide"] },
+    { key = "menu", file = "menu", tip = ns.L["Menu"] },
 }
 
 local function GrowUp()
@@ -332,6 +332,10 @@ end
 
 local function Below()
     return ns.BelowQuests and ns.BelowQuests()
+end
+
+function ns.IsFolded()
+    return Folded()
 end
 
 local function Metrics(tracker, parts)
@@ -461,13 +465,14 @@ local function Build()
         db.folded = not Folded() or nil
         if DUI.Sound and DUI.Sound.Play then DUI.Sound.Play("click") end
         TurnChevron(true)
+        if adapter and adapter.SyncFoldPause then adapter:SyncFoldPause() end
         ns.Refresh(true)
     end)
     header:SetScript("OnEnter", function()
         LightChevron(true)
         GameTooltip:SetOwner(header, "ANCHOR_RIGHT")
         GameTooltip:AddLine(Title(), 1, 1, 1)
-        GameTooltip:AddLine(Folded() and "Click to open" or "Click to fold", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(Folded() and ns.L["Click to open"] or ns.L["Click to fold"], 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     header:SetScript("OnLeave", function()
@@ -2631,13 +2636,15 @@ function ns.Refresh(animate)
 
         local headerH, m = PaintHeader(parts, tracker, width)
         local open = not Folded()
+        if adapter and adapter.SyncFoldPause then adapter:SyncFoldPause() end
         local room = open and Room(stack, tracker, headerH) or 0
         local mode = (ns.CurrentOnly and ns.CurrentOnly() and "1" or "0") .. "|" .. ((ns.AutoHeight and ns.AutoHeight()) and "a" or string.format("%.0f", Cap()))
         local bar = ProgressBar()
         local accent = (ns.MatchAccent and ns.MatchAccent()) and "1" or "0"
         local gap = ns.BoxGap and ns.BoxGap() or 0
         ns.flyButtons = (FlyoutHostsButtons() and FlyContentReady()) or nil
-        local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s|%s|%.0f|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar, accent, gap, Below() and "b" or "a", ns.flyButtons and "f" or "0")
+        local turnin = (ns.AutoTurninButton and ns.AutoTurninButton()) and "1" or "0"
+        local sig = string.format("%.0f|%s|%s|%s|%s|%s|%s|%s|%.0f|%s|%s|%s", width, open and "1" or "0", Title(), ns.TextSig and ns.TextSig() or "", mode, ns.SpfJourneyShown and ns.SpfJourneyShown() and "1" or "0", bar, accent, gap, Below() and "b" or "a", ns.flyButtons and "f" or "0", turnin)
         body:SetShown(open and adapter ~= nil and adapter.docked)
         if adapter and adapter.holding then body:Hide() end
         local bodyH = 0

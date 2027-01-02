@@ -104,6 +104,33 @@ function ns.Attach(holder)
         end
     end
 
+    -- Folding with pauseOnFold hides the arrow, map pins and while-here notices without altering Polestar's saved pause state.
+    local function FoldPaused()
+        return adapter.docked and ns.PauseOnFold and ns.PauseOnFold() and ns.IsFolded and ns.IsFolded() or false
+    end
+
+    if type(p.PauseHides) == "function" and not adapter.pauseHooked then
+        local hides = p.PauseHides
+        adapter.pauseHooked = true
+        function p.PauseHides(part, ...)
+            if FoldPaused() and (part == "arrow" or part == "map" or part == "nagging") then
+                return true
+            end
+            return hides(part, ...)
+        end
+    end
+
+    function adapter:SyncFoldPause()
+        local want = FoldPaused()
+        if self.foldPaused == want then return end
+        self.foldPaused = want
+        if p.Fire then
+            -- A truthy state with why ~= "hand" updates nav and map layers without triggering Core/Pause.lua chat notices.
+            p.Fire("POLESTAR_PAUSED", "dock", "dock")
+            p.Fire("SETTING_CHANGED", "pause.map")
+        end
+    end
+
     -- The menu reads Get, so Compact looks off and every click tries to turn it on. The saved mode stays for the floating window.
     if type(p.Set) == "function" and not adapter.writing then
         local write = p.Set
@@ -464,6 +491,57 @@ function ns.Attach(holder)
         adapter.shows = gf.Shows
     end
 
+    local function PaintAutoTurnin(btn)
+        if not btn then return end
+        local on = p.Get and p.Get("behavior.autoTurnin") == true
+        btn.psOn = on
+        if btn.label then
+            if on and ns.API and ns.API.Accent then
+                local r, g, b = ns.API.Accent()
+                btn.label:SetTextColor(r, g, b, 1)
+            elseif on then
+                btn.label:SetTextColor(1, 0.82, 0, 1)
+            else
+                btn.label:SetTextColor(0.55, 0.55, 0.58, 0.65)
+            end
+        end
+    end
+
+    local function AutoTurninButton(nav)
+        if nav.psAutoTurnin then return nav.psAutoTurnin end
+        local L = ns.L
+        local b = CreateFrame("Button", nil, nav)
+        b:SetSize(22, 22)
+        b:RegisterForClicks("LeftButtonUp")
+        b:SetFrameLevel((nav:GetFrameLevel() or 1) + 2)
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local file, _, _, flags = ns.TextLook and ns.TextLook()
+        if type(file) == "string" and file ~= "" then
+            b.label:SetFont(file, 13, flags ~= "" and flags or "OUTLINE")
+        end
+        b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b.label:SetText("A")
+        b:SetScript("OnClick", function(self)
+            if type(p.Set) ~= "function" then return end
+            local on = p.Get and p.Get("behavior.autoTurnin") == true
+            p.Set("behavior.autoTurnin", not on)
+            PaintAutoTurnin(self)
+        end)
+        b:SetScript("OnEnter", function(self)
+            PaintAutoTurnin(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(self.psOn and L["Auto turn-in: On"] or L["Auto turn-in: Off"], 1, 1, 1)
+            GameTooltip:AddLine(L["Click to toggle Polestar's automatic quest turn-in."], 0.7, 0.7, 0.7, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        nav.psAutoTurnin = b
+        return b
+    end
+
     -- Atlas drops the step arrows when the title needs the room, and paints its emblem there.
     -- The Daylight header already has the guide name, so the arrows come back and the emblem goes.
     local function ShowStepArrows(nav)
@@ -472,11 +550,27 @@ function ns.Attach(holder)
         local count = steps and steps.Count
         if not (steps and prev and nxt and count) then return end
         local menu = nav.Menu
+        local dropped = {}
         if menu and menu.GetRegions then
             for _, region in ipairs({ menu:GetRegions() }) do
                 if region.GetPoint and region.GetNumPoints and region:GetNumPoints() >= 1 then
                     local point, rel = region:GetPoint(1)
                     if point == "LEFT" and rel == nav then
+                        dropped[region] = true
+                        region:Hide()
+                        if not region.psDropped then
+                            region.psDropped = true
+                            hooksecurefunc(region, "Show", function(self)
+                                if adapter.docked then self:Hide() end
+                            end)
+                        end
+                    end
+                end
+            end
+            for _, region in ipairs({ menu:GetRegions() }) do
+                if not dropped[region] and region.GetPoint and region.GetNumPoints and region:GetNumPoints() >= 1 then
+                    local _, rel = region:GetPoint(1)
+                    if rel and dropped[rel] then
                         region:Hide()
                         if not region.psDropped then
                             region.psDropped = true
@@ -488,9 +582,12 @@ function ns.Attach(holder)
                 end
             end
         end
+        if menu and menu.Hat and menu.Hat.Hide then
+            menu.Hat:Hide()
+        end
         prev:Show()
         nxt:Show()
-        local gap, inner = 8, 6
+        local gap, inner = 8, 4
         prev:ClearAllPoints()
         prev:SetPoint("LEFT", steps, "LEFT", 0, 0)
         count:ClearAllPoints()
@@ -499,6 +596,8 @@ function ns.Attach(holder)
         nxt:SetPoint("LEFT", count, "RIGHT", inner, 0)
         local textW = count.GetUnboundedStringWidth and count:GetUnboundedStringWidth() or count:GetStringWidth() or 36
         if not textW or textW < 28 then textW = 28 end
+        textW = math.ceil(textW)
+        count:SetWidth(textW)
         steps:SetWidth(24 + inner + textW + inner + 24)
         steps:ClearAllPoints()
         steps:SetPoint("LEFT", nav, "LEFT", 8, 0)
@@ -514,6 +613,17 @@ function ns.Attach(holder)
         if nav.Skip and nav.Skip:IsShown() and anchor then
             nav.Skip:ClearAllPoints()
             nav.Skip:SetPoint("RIGHT", anchor, "LEFT", -gap, 0)
+            anchor = nav.Skip
+        end
+        local showTurnin = adapter.docked and ns.AutoTurninButton and ns.AutoTurninButton()
+        if showTurnin and anchor then
+            local turnin = AutoTurninButton(nav)
+            PaintAutoTurnin(turnin)
+            turnin:ClearAllPoints()
+            turnin:SetPoint("RIGHT", anchor, "LEFT", -gap, 0)
+            turnin:Show()
+        elseif nav.psAutoTurnin then
+            nav.psAutoTurnin:Hide()
         end
     end
 
@@ -744,6 +854,10 @@ function ns.Attach(holder)
     end
 
     function adapter:Measure()
+        if self.docked then
+            local parts = Parts()
+            if parts and parts.nav then ShowStepArrows(parts.nav) end
+        end
         PaintCompletion()
         PaintAccent()
         local extra = FitFooter()
@@ -888,6 +1002,7 @@ function ns.Attach(holder)
         self.docked = false
         self.drawnOnly = nil
         self.accented = false
+        self:SyncFoldPause()
         PaintCompletion()
         WrapTitle(false)
         local xpText = gf.xp and gf.xp.Text
@@ -902,7 +1017,10 @@ function ns.Attach(holder)
             end
         end
         local parts = Parts()
-        if parts and parts.nav then parts.nav:Show() end
+        if parts and parts.nav then
+            if parts.nav.psAutoTurnin then parts.nav.psAutoTurnin:Hide() end
+            parts.nav:Show()
+        end
         frame:SetParent(original.parent or UIParent)
         pane:SetScrollChild(empty)
         pane:Hide()
@@ -965,12 +1083,16 @@ function ns.Attach(holder)
         end
         if gf.ApplyLock then gf.ApplyLock() end
         self:Place()
+        self:SyncFoldPause()
         return true
     end
 
     if p.On then
         p.On("SETTING_CHANGED", function(path)
-            if path == "qol.buttonDock" or path == "ui.shown" or path == "ui.width" or path == "ui.scale" or path == "ui.compact" or path == "ui.minimal" then
+            if path == "behavior.autoTurnin" then
+                local parts = Parts()
+                if parts and parts.nav and parts.nav.psAutoTurnin then PaintAutoTurnin(parts.nav.psAutoTurnin) end
+            elseif path == "qol.buttonDock" or path == "ui.shown" or path == "ui.width" or path == "ui.scale" or path == "ui.compact" or path == "ui.minimal" then
                 if ns.Refresh then ns.Refresh(true) end
             end
         end)

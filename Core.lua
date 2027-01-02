@@ -5,6 +5,7 @@
 -- The guide frame stays Polestar's.
 
 local ADDON, ns = ...
+local L = ns.L
 
 local DUI = DaylightUI
 local API = DUI and DUI.API
@@ -16,166 +17,178 @@ local pluginSpec = {
     icon = ICON,
     title = "Valixx's Polestar",
     short = "Polestar",
-    blurb = "Polestar's guide on the quest tracker.",
+    blurb = L["Polestar's guide on the quest tracker."],
 }
 
 local function OwnLook(get)
     return get("matchFont") == false
 end
 
-local fontRow = API.FontRow("font", "Font", "The guide's font while Match the quest tracker is off.")
+local fontRow = API.FontRow("font", L["Font"], L["The guide's font while Match the quest tracker is off."])
 if fontRow then fontRow.hidden = function(get) return not OwnLook(get) end end
 
 local textItems = {
     {
         type = "toggle",
         key = "matchFont",
-        label = "Match the quest tracker",
-        desc = "Quest text uses the tracker's title size. Objectives use its objective size, including drop lines under them. The letters stay that size on screen instead of growing with the tracker's width.",
+        label = L["Match the quest tracker"],
+        desc = L["Quest text uses the tracker's title size. Objectives use its objective size, including drop lines under them. The letters stay that size on screen instead of growing with the tracker's width."],
     },
 }
 textItems[#textItems + 1] = {
     type = "slider",
     key = "headerSize",
-    label = "Guide title",
-    desc = "The guide name on the tracker, in pixels. The font is the quest tracker's while Match the quest tracker is on, and the font below when it is off.",
+    label = L["Guide title"],
+    desc = L["The guide name on the tracker, in pixels. The font is the quest tracker's while Match the quest tracker is on, and the font below when it is off."],
     min = 9, max = 22, step = 1, unit = "px",
 }
 if fontRow then textItems[#textItems + 1] = fontRow end
 textItems[#textItems + 1] = {
     type = "slider",
     key = "titleSize",
-    label = "Quest text",
-    desc = "The step's own lines, such as who to turn in to and what the step is.",
+    label = L["Quest text"],
+    desc = L["The step's own lines, such as who to turn in to and what the step is."],
     min = 9, max = 22, step = 1, unit = "px",
     hidden = function(get) return not OwnLook(get) end,
 }
 textItems[#textItems + 1] = {
     type = "slider",
     key = "textSize",
-    label = "Objectives",
-    desc = "The objective lines under a step, and the drop notes under those.",
+    label = L["Objectives"],
+    desc = L["The objective lines under a step, and the drop notes under those."],
     min = 9, max = 22, step = 1, unit = "px",
     hidden = function(get) return not OwnLook(get) end,
 }
 
 local moduleSpec = {
     plugin = ADDON,
-    label = "Tracker",
+    label = L["Tracker"],
     defaults = {
-        show = true, currentOnly = false, showQuests = true, autoHeight = true, maxHeight = 320,
+        show = true, currentOnly = false, pauseOnFold = false, autoTurninButton = true, showQuests = true, autoHeight = true, maxHeight = 320,
         matchFont = true, font = "general", titleSize = 13, textSize = 12, headerSize = 12,
         tabsHover = false, flyout = true, buttonsHover = false, flyoutFree = false, hideFlyoutBack = false, progressBar = "row", matchAccent = true, boxGap = 0, dockSide = "above", noticePlace = "center", noticeScale = 1, noticeFree = false,
     },
     options = { pages = { {
         id = "main",
-        label = "Tracker",
+        label = L["Tracker"],
         groups = {
             {
-                label = "Guide",
+                label = L["Guide"],
                 items = {
                     {
                         type = "text",
-                        label = "Polestar's guide window is missing, or this Polestar version no longer has the parts this plugin docks. The guide stays in Polestar's own window.",
+                        label = L["Polestar's guide window is missing, or this Polestar version no longer has the parts this plugin docks. The guide stays in Polestar's own window."],
                         hidden = function() return ns.GuideReady and ns.GuideReady() end,
                     },
                     {
                         type = "toggle",
                         key = "show",
-                        label = "Show the guide on the quest tracker",
-                        desc = "Polestar's guide sits on the quest tracker, in the tracker's own look. Click its header to fold it.",
+                        label = L["Show the guide on the quest tracker"],
+                        desc = L["Polestar's guide sits on the quest tracker, in the tracker's own look. Click its header to fold it."],
                     },
                     {
                         type = "dropdown",
                         key = "dockSide",
-                        label = "Guide position",
-                        desc = "Above puts the guide over the journey and the quest list. Below puts it under the quest list. With Daylight SPF, below keeps the journey above the quest list.",
-                        values = { above = "Above the quest list", below = "Below the quest list" },
+                        label = L["Guide position"],
+                        desc = L["Above puts the guide over the journey and the quest list. Below puts it under the quest list. With Daylight SPF, below keeps the journey above the quest list."],
+                        values = { above = L["Above the quest list"], below = L["Below the quest list"] },
                         order = { "above", "below" },
                         fallback = "above",
                     },
                     {
                         type = "toggle",
                         key = "currentOnly",
-                        label = "Only the current step",
-                        desc = "Up next stays out of the tracker. The step's goals, their ticks, While you're here, and the journey stay.",
+                        label = L["Only the current step"],
+                        desc = L["Up next stays out of the tracker. The step's goals, their ticks, While you're here, and the journey stay."],
+                    },
+                    {
+                        type = "toggle",
+                        key = "pauseOnFold",
+                        label = L["Hide arrow and map pins when folded"],
+                        desc = L["While the guide is folded on the tracker, Polestar's arrow, route pins and while-here notices step aside. Unfolding brings them back. Polestar's own pause setting stays untouched."],
+                    },
+                    {
+                        type = "toggle",
+                        key = "autoTurninButton",
+                        label = L["Auto turn-in icon"],
+                        desc = L["Shows a button in the icon bar under the guide title to toggle Polestar's automatic quest turn-in."],
                     },
                     {
                         type = "toggle",
                         key = "autoHeight",
-                        label = "Automatic height",
-                        desc = "The guide grows to fit the step, so the current step is not cut off. The quest list keeps a minimum below it. Turn this off to set a maximum height.",
+                        label = L["Automatic height"],
+                        desc = L["The guide grows to fit the step, so the current step is not cut off. The quest list keeps a minimum below it. Turn this off to set a maximum height."],
                     },
                     {
                         type = "slider",
                         key = "maxHeight",
-                        label = "Maximum height",
-                        desc = "How tall the guide may grow before it scrolls. The quest list keeps the room below that.",
+                        label = L["Maximum height"],
+                        desc = L["How tall the guide may grow before it scrolls. The quest list keeps the room below that."],
                         min = 120, max = 600, step = 10, unit = "px",
                         hidden = function(get) return get("autoHeight") ~= false end,
                     },
                 },
             },
             {
-                label = "Target flyout",
+                label = L["Target flyout"],
                 items = {
                     {
                         type = "toggle",
                         key = "flyout",
-                        label = "Target flyout",
-                        desc = "The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off hides the flyout and leaves those buttons entirely to Polestar.",
+                        label = L["Target flyout"],
+                        desc = L["The fold tab holds targeting, quest items and the other action buttons while Polestar's Dock to window is on. Off hides the flyout and leaves those buttons entirely to Polestar."],
                     },
                     {
                         type = "toggle",
                         key = "buttonsHover",
-                        label = "Target flyout on mouseover",
-                        desc = "The fold tab at the bottom left of the guide stays hidden until the mouse is over the tracker. Click the tab to open or fold the target list and the action buttons.",
+                        label = L["Target flyout on mouseover"],
+                        desc = L["The fold tab at the bottom left of the guide stays hidden until the mouse is over the tracker. Click the tab to open or fold the target list and the action buttons."],
                         hidden = function(get) return get("flyout") == false end,
                     },
                     {
                         type = "toggle",
                         key = "hideFlyoutBack",
-                        label = "Hide background",
-                        desc = "The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on.",
+                        label = L["Hide background"],
+                        desc = L["The target list, its fold tab and their shadow stay clear. Off uses the quest tracker's background while that background is on."],
                         hidden = function(get) return get("flyout") == false end,
                     },
                     {
                         type = "toggle",
                         key = "flyoutFree",
-                        label = "Move the target flyout",
-                        desc = "Drag the flyout box, or the fold tab with the chevron, to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide.",
+                        label = L["Move the target flyout"],
+                        desc = L["Drag the flyout box, or the fold tab with the chevron, to place the target list and the action buttons. Until it is moved, it stays at the bottom left of the guide."],
                         hidden = function(get) return get("flyout") == false end,
                     },
                     {
                         type = "button",
-                        label = "Reset flyout position",
-                        text = "Reset",
-                        desc = "Puts the target flyout back at the bottom left of the guide. A right-click on the fold tab does the same.",
+                        label = L["Reset flyout position"],
+                        text = L["Reset"],
+                        desc = L["Puts the target flyout back at the bottom left of the guide. A right-click on the fold tab does the same."],
                         hidden = function(get) return get("flyout") == false or get("flyoutFree") ~= true end,
                         func = function() if ns.ResetFlyout then ns.ResetFlyout() end end,
                     },
                     {
                         type = "button",
-                        label = "Target flyout help",
-                        text = "Help",
-                        desc = "Shows which switches belong together when the flyout is on, and when it is off.",
+                        label = L["Target flyout help"],
+                        text = L["Help"],
+                        desc = L["Shows which switches belong together when the flyout is on, and when it is off."],
                         func = function() if ns.ShowFlyoutHint then ns.ShowFlyoutHint() end end,
                     },
                 },
             },
             {
-                label = "Quest list",
+                label = L["Quest list"],
                 items = {
                     {
                         type = "toggle",
                         key = "showQuests",
-                        label = "Show the quest list",
-                        desc = "The quest list on the tracker. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back.",
+                        label = L["Show the quest list"],
+                        desc = L["The quest list on the tracker. When off, the list, its scroll bar, item buttons and All / This zone stay hidden and the guide remains. Daylight UI's own tracker switch is a different one: it turns the whole tracker off and brings the game's back."],
                     },
                     {
                         type = "toggle",
-                        label = "Quest tooltips",
-                        desc = "Names the quest a mob, item or object is for, on its tooltip, with your progress. This is Polestar's own switch: turning it off here turns it off there too.",
+                        label = L["Quest tooltips"],
+                        desc = L["Names the quest a mob, item or object is for, on its tooltip, with your progress. This is Polestar's own switch: turning it off here turns it off there too."],
                         get = function()
                             local p = _G.Polestar
                             if not p or type(p.Get) ~= "function" then return true end
@@ -190,72 +203,72 @@ local moduleSpec = {
                 },
             },
             {
-                label = "Look",
+                label = L["Look"],
                 items = {
                     {
                         type = "toggle",
                         key = "tabsHover",
-                        label = "Tabs on mouseover",
-                        desc = "The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade.",
+                        label = L["Tabs on mouseover"],
+                        desc = L["The tab column stays hidden until the mouse is over the tracker. It shows only while the tracker is visible, and leaves with the tracker's fade."],
                     },
                     {
                         type = "toggle",
                         key = "matchAccent",
-                        label = "Match Daylight's accent",
-                        desc = "Ticks, bars and highlights in the docked guide use Daylight UI's accent. Off keeps Polestar's accent. The tracker header and tabs always use Daylight's accent.",
+                        label = L["Match Daylight's accent"],
+                        desc = L["Ticks, bars and highlights in the docked guide use Daylight UI's accent. Off keeps Polestar's accent. The tracker header and tabs always use Daylight's accent."],
                     },
                     {
                         type = "dropdown",
                         key = "progressBar",
-                        label = "Completion bar",
-                        desc = "Icon row draws a line under the icons. Under the guide uses Polestar's bar and percent at the bottom.",
-                        values = { off = "Off", row = "Icon row", bottom = "Under the guide" },
+                        label = L["Completion bar"],
+                        desc = L["Icon row draws a line under the icons. Under the guide uses Polestar's bar and percent at the bottom."],
+                        values = { off = L["Off"], row = L["Icon row"], bottom = L["Under the guide"] },
                         order = { "off", "row", "bottom" },
                         fallback = "row",
                     },
                     {
                         type = "slider",
                         key = "boxGap",
-                        label = "Gap between boxes",
-                        desc = "Space between the guide, the journey and the quest list, in pixels. 0 keeps the boxes touching.",
+                        label = L["Gap between boxes"],
+                        desc = L["Space between the guide, the journey and the quest list, in pixels. 0 keeps the boxes touching."],
                         min = 0, max = 40, step = 1, unit = "px",
                     },
                     {
                         type = "dropdown",
                         key = "noticePlace",
-                        label = "Level-up notice",
-                        desc = "Center of the screen shows the heads-up card on its own, in the quest tracker's look. Polestar's setting uses Where it shows in Polestar's Alerts and toasts: above the window, below it, or its own spot.",
-                        values = { center = "Center of the screen", polestar = "Polestar's setting" },
+                        label = L["Level-up notice"],
+                        desc = L["Center of the screen shows the heads-up card on its own, in the quest tracker's look. Polestar's setting uses Where it shows in Polestar's Alerts and toasts: above the window, below it, or its own spot."],
+                        values = { center = L["Center of the screen"], polestar = L["Polestar's setting"] },
                         order = { "center", "polestar" },
                         fallback = "center",
                     },
                     {
                         type = "slider",
                         key = "noticeScale",
-                        label = "Level-up notice scale",
-                        desc = "Size of the heads-up card while Level-up notice is Center of the screen. 1 keeps the size Polestar gives it.",
+                        label = L["Level-up notice scale"],
+                        desc = L["Size of the heads-up card while Level-up notice is Center of the screen. 1 keeps the size Polestar gives it."],
                         min = 0.5, max = 2, step = 0.05, unit = "x",
                         hidden = function(get) return get("noticePlace") == "polestar" end,
                     },
                     {
                         type = "toggle",
                         key = "noticeFree",
-                        label = "Move the level-up notice",
-                        desc = "Drag the heads-up card to place it. Until it is moved, it stays in the center of the screen.",
+                        label = L["Move the level-up notice"],
+                        desc = L["Drag the heads-up card to place it. Until it is moved, it stays in the center of the screen."],
                         hidden = function(get) return get("noticePlace") == "polestar" end,
                     },
                     {
                         type = "button",
-                        label = "Reset level-up notice position",
-                        text = "Reset",
-                        desc = "Puts the heads-up card back in the center of the screen.",
+                        label = L["Reset level-up notice position"],
+                        text = L["Reset"],
+                        desc = L["Puts the heads-up card back in the center of the screen."],
                         hidden = function(get) return get("noticePlace") == "polestar" or get("noticeFree") ~= true end,
                         func = function() if ns.ResetNotice then ns.ResetNotice() end end,
                     },
                 },
             },
             {
-                label = "Text",
+                label = L["Text"],
                 items = textItems,
             },
         },
@@ -305,6 +318,14 @@ end
 
 function ns.CurrentOnly()
     return API.GetSetting(ADDON, "currentOnly") == true
+end
+
+function ns.PauseOnFold()
+    return API.GetSetting(ADDON, "pauseOnFold") == true
+end
+
+function ns.AutoTurninButton()
+    return API.GetSetting(ADDON, "autoTurninButton") ~= false
 end
 
 function ns.ShowQuests()
