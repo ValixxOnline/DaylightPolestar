@@ -2,6 +2,11 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.16
+
+### Fix
+- Folding the docked guide now also hides Polestar's target button, target rows, and action buttons (out of combat), and restores them when unfolding.
+
 ## 1.1.15
 
 ### Feature

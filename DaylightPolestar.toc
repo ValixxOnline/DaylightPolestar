@@ -5,7 +5,7 @@
 ## Notes-zhCN: 将 Polestar 的指引停靠在任务追踪器上，位于行程和任务列表上方或任务列表下方，并匹配其外观。
 ## Notes-zhTW: 將 Polestar 的指引停靠在任務追蹤器上，位於行程和任務清單上方或任務清單下方，並符合其外觀。
 ## Author: Valixx
-## Version: 1.1.15
+## Version: 1.1.16
 ## Dependencies: DaylightUI, Polestar
 ## OptionalDeps: DaylightUI_Quests, DaylightSPF
 ## Category: Valixx's
