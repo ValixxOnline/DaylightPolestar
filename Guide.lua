@@ -113,7 +113,7 @@ function ns.Attach(holder)
         local hides = p.PauseHides
         adapter.pauseHooked = true
         function p.PauseHides(part, ...)
-            if FoldPaused() and (part == "arrow" or part == "map" or part == "nagging") then
+            if FoldPaused() and (part == "arrow" or part == "map" or part == "nagging" or part == "window") then
                 return true
             end
             return hides(part, ...)
@@ -1054,13 +1054,22 @@ function ns.Attach(holder)
     -- Those buttons sit in the flyout, so the strip stays empty unless the reserve is cleared.
     local function HoldButtonDock()
         local buttons = p.QoL and p.QoL.Buttons
-        if not (buttons and type(buttons.DockHeight) == "function") or adapter.dockHeight then return end
-        adapter.dockHeight = buttons.DockHeight
-        function buttons.DockHeight(frame, ...)
-            local flyout = ns.API and ns.API.GetSetting(ns.name, "flyout") ~= false
-            if not flyout then return adapter.dockHeight(frame, ...) end
-            if adapter.docked and ns.flyButtons then return 0 end
-            return adapter.dockHeight(frame, ...)
+        if not buttons then return end
+        if type(buttons.DockHeight) == "function" and not adapter.dockHeight then
+            adapter.dockHeight = buttons.DockHeight
+            function buttons.DockHeight(frame, ...)
+                local flyout = ns.API and ns.API.GetSetting(ns.name, "flyout") ~= false
+                if not flyout then return adapter.dockHeight(frame, ...) end
+                if adapter.docked and ns.flyButtons then return 0 end
+                return adapter.dockHeight(frame, ...)
+            end
+        end
+        if type(buttons.Shown) == "function" and not adapter.buttonsShown then
+            adapter.buttonsShown = buttons.Shown
+            function buttons.Shown(...)
+                if adapter.docked and ns.IsFolded and ns.IsFolded() then return false end
+                return adapter.buttonsShown(...)
+            end
         end
     end
     HoldButtonDock()

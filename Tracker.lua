@@ -465,7 +465,12 @@ local function Build()
         db.folded = not Folded() or nil
         if DUI.Sound and DUI.Sound.Play then DUI.Sound.Play("click") end
         TurnChevron(true)
+        Fly.placeDirty = true
         if adapter and adapter.SyncFoldPause then adapter:SyncFoldPause() end
+        if not Folded() then
+            local p = _G.Polestar
+            if p and p.Fire then p.Fire("POLESTAR_PAUSED", "dock", "dock") end
+        end
         ns.Refresh(true)
     end)
     header:SetScript("OnEnter", function()
@@ -1888,6 +1893,27 @@ end
 
 -- Polestar places its action buttons on the guide frame. With Dock to Window on, they live in the flyout.
 function PlaceButtons()
+    if adapter and adapter.docked and view and view:IsShown() and Folded() then
+        if InCombatLockdown() then pending = true; return end
+        local holder = ButtonHolder()
+        if holder and holder ~= UIParent and holder ~= WorldFrame and holder.ClearAllPoints and holder.SetPoint then
+            if holder.SetClampedToScreen then holder:SetClampedToScreen(false) end
+            holder:ClearAllPoints()
+            holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", -8000, 0)
+            FitBagButton(false)
+            Fly.hosted = true
+            Fly.parked, Fly.placed, Fly.placedOpen = true, true, false
+        end
+        for _, name in ipairs(BUTTONS) do
+            local btn = _G[name]
+            if btn and btn.Hide and btn:IsShown() then btn:Hide() end
+        end
+        for i = 1, 8 do
+            local row = _G["PolestarTargetRow" .. i]
+            if row and row.Hide and row:IsShown() then row:Hide() end
+        end
+        return
+    end
     if not FlyoutHostsButtons() or not FlyContentReady() then
         RestoreButtons()
         return

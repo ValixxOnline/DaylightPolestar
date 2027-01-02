@@ -105,7 +105,7 @@ local moduleSpec = {
                         type = "toggle",
                         key = "pauseOnFold",
                         label = L["Hide arrow and map pins when folded"],
-                        desc = L["While the guide is folded on the tracker, Polestar's arrow, route pins and while-here notices step aside. Unfolding brings them back. Polestar's own pause setting stays untouched."],
+                        desc = L["While the guide is folded on the tracker, Polestar's arrow, route pins, target buttons and while-here notices step aside. Unfolding brings them back. Polestar's own pause setting stays untouched."],
                     },
                     {
                         type = "toggle",
