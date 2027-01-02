@@ -2,6 +2,17 @@
 
 Each version lists Feature, Fix, and Changed. Tag notes and the GitHub release use the same groups.
 
+## 1.1.15
+
+### Feature
+- Added Simplified and Traditional Chinese (`zhCN` / `zhTW`) translations for settings, tooltips, and addon notes.
+- Added **Hide arrow and map pins when folded** under Guide. Folding the guide hides Polestar's arrow, route pins, and while-here notices without changing Polestar's own pause setting.
+- Added an **A** quick-toggle icon (**Auto turn-in icon**, on by default) in the icon bar under the guide title to toggle Polestar's automatic quest turn-in.
+
+### Fix
+- Kept the step counter and arrows (`< 30 / 86 >`) aligned on the left so they no longer shift into the **A** button after step updates.
+- Hid the seasonal hat attached to Polestar's hidden emblem on the docked navigator bar.
+
 ## 1.1.14
 
 ### Fix
